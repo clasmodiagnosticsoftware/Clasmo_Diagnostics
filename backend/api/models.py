@@ -768,9 +768,11 @@ class TestParameter(models.Model):
     test = models.ForeignKey(Test, on_delete=models.CASCADE, related_name='parameters')
     parameter_name = models.CharField(max_length=200)
     unit = models.CharField(max_length=50, blank=True)
-    reference_range_male = models.CharField(max_length=100, blank=True)
-    reference_range_female = models.CharField(max_length=100, blank=True)
-    reference_range_child = models.CharField(max_length=100, blank=True)
+    reference_range_male = models.CharField(max_length=200, blank=True)
+    reference_range_female = models.CharField(max_length=200, blank=True)
+    reference_range_child = models.CharField(max_length=200, blank=True)
+    reference_range_adult = models.CharField(max_length=200, blank=True)
+    reference_range_newborn = models.CharField(max_length=200, blank=True)
     reference_range_display = models.TextField(
         blank=True,
         help_text='Full multi-line reference block for sample reports (BIOLOGICAL REFERENCE RANGE column).',

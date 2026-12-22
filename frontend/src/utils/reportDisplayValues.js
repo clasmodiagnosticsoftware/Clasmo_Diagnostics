@@ -81,6 +81,8 @@ export function groupReportParameters(report) {
       reference_range_male: p.reference_range_male,
       reference_range_female: p.reference_range_female,
       reference_range_child: p.reference_range_child,
+      reference_range_adult: p.reference_range_adult,
+      reference_range_newborn: p.reference_range_newborn,
       reference_range_display: p.reference_range_display,
       critical_low: p.critical_low ?? existing?.critical_low,
       critical_high: p.critical_high ?? existing?.critical_high,

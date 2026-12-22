@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import Footer from '../../components/Footer';
 import Layout from '../../components/Layout';
 import ClasmoReportSheet from '../../components/reports/ClasmoReportSheet';
+import { buildReportDemographics } from '../../utils/reportDemographics';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { applyCalculatedParameterValues, isCalculatedParameter } from '../../utils/calculatedParameters';
@@ -256,6 +257,9 @@ export default function ResultEntry() {
                       reference_range_male: p.reference_range_male,
                       reference_range_female: p.reference_range_female,
                       reference_range_child: p.reference_range_child,
+                      reference_range_adult: p.reference_range_adult,
+                      reference_range_newborn: p.reference_range_newborn,
+                      reference_range_display: p.reference_range_display,
                     };
                   });
                   const meta = params[0] || {};
@@ -269,20 +273,7 @@ export default function ResultEntry() {
                       <ClasmoReportSheet
                         title={testName}
                         sampleType={sampleType}
-                        demographics={{
-                          patient_name: details.full_name || report.patient_name || '',
-                          age_gender: details.age_display || `${report.patient_age || ''} Y / ${report.patient_gender || ''}`,
-                          age_years: details.age_years ?? report.patient_age ?? null,
-                          gender: details.gender || report.patient_gender || '',
-                          patient_gender: details.gender || report.patient_gender || '',
-                          patient_age: details.age_years ?? report.patient_age ?? null,
-                          doctor_name: details.doctor_name || '',
-                          lab_code: report.lab_code || '',
-                          barcode: details.barcode || '',
-                          registration_date: details.registration_date || '',
-                          reported_on: isVerified ? (details.reported_on || '') : '',
-                          sample_collected_at: details.collection_center || '',
-                        }}
+                        demographics={buildReportDemographics(report)}
                         rows={sheetRows}
                         isLive
                         isSample={false}

@@ -34,14 +34,18 @@ export function resolvePatientAgeBand(source = {}) {
   return 'newborn';
 }
 
-const RANGE_TOKEN_RE = /^([\d.]+\s*-\s*[\d.]+|<\s*[\d.]+|>\s*[\d.]+)/i;
+const RANGE_TOKEN_RE = /([\d.]+\s*-\s*[\d.]+|<\s*[\d.]+|>\s*[\d.]+)/i;
 
 function classifyAgeBandLine(line) {
   const lower = line.toLowerCase();
-  if (/new\s*-?\s*born|neonat|neonate|infant/.test(lower)) return 'newborn';
+  if (/new\s*-?\s*born|neonat|neonate|infant|\bbaby\b|\bbabies\b/.test(lower)) return 'newborn';
   if (/\bchildren\b|\bchild\b|\bpediatric\b|\bpaediatric\b/.test(lower)) return 'child';
   if (/\badults?\b/.test(lower)) return 'adult';
   return '';
+}
+
+function rangeText(parameter, name) {
+  return String(parameter?.[name] || '').trim();
 }
 
 /** @returns {{ newborn: string, child: string, adult: string }} */
@@ -72,17 +76,57 @@ export function hasAgeBandedDisplay(displayText = '') {
 /** Pick numeric range string for an age band from parameter fields + display text. */
 export function selectBandedReferenceRange(parameter = {}, ageBand) {
   if (!ageBand) return '';
-  const display = (parameter.reference_range_display || '').trim();
+  const display = rangeText(parameter, 'reference_range_display');
   const banded = parseAgeBandedRanges(display);
-  if (banded[ageBand]) return banded[ageBand];
-
-  if (ageBand === 'child' && parameter.reference_range_child) {
-    return String(parameter.reference_range_child).trim();
+  if (ageBand === 'newborn') {
+    return rangeText(parameter, 'reference_range_newborn') || banded.newborn || '';
+  }
+  if (ageBand === 'child') {
+    return rangeText(parameter, 'reference_range_child') || banded.child || '';
   }
   if (ageBand === 'adult') {
-    const male = (parameter.reference_range_male || '').trim();
-    const female = (parameter.reference_range_female || '').trim();
-    return male || female || '';
+    return rangeText(parameter, 'reference_range_adult')
+      || banded.adult
+      || rangeText(parameter, 'reference_range_male')
+      || rangeText(parameter, 'reference_range_female')
+      || '';
   }
   return '';
+}
+
+export function formatAllReferenceRanges(parameter = {}) {
+  const lines = [];
+  const add = (label, value) => {
+    const text = String(value || '').trim();
+    if (text) lines.push(`${label}: ${text}`);
+  };
+  add('Baby', parameter.reference_range_newborn);
+  add('Children', parameter.reference_range_child);
+  add('Male', parameter.reference_range_male);
+  add('Female', parameter.reference_range_female);
+  add('Adult', parameter.reference_range_adult);
+  return lines.join('\n');
+}
+
+export function rangesFromParameter(parameter = {}) {
+  const display = rangeText(parameter, 'reference_range_display');
+  const banded = parseAgeBandedRanges(display);
+  const male = rangeText(parameter, 'reference_range_male');
+  const female = rangeText(parameter, 'reference_range_female');
+  const child = rangeText(parameter, 'reference_range_child') || banded.child;
+  const newborn = rangeText(parameter, 'reference_range_newborn') || banded.newborn;
+  let adult = rangeText(parameter, 'reference_range_adult') || banded.adult;
+  if (!adult) {
+    if (male && (!female || female === male)) adult = male;
+    else if (!male && !female && display && !hasAgeBandedDisplay(display) && !display.includes('\n')) {
+      adult = display;
+    }
+  }
+  return {
+    reference_range_newborn: newborn,
+    reference_range_child: child,
+    reference_range_male: male,
+    reference_range_female: female,
+    reference_range_adult: adult,
+  };
 }

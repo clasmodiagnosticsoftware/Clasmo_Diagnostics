@@ -6,20 +6,17 @@ import { api } from '../../services/api';
 import { getReportSectionPaths } from '../../utils/reportSection';
 import { applyCalculatedParameterValues, isCalculatedParameter } from '../../utils/calculatedParameters';
 import { buildSubmitValuesPayload, mergeReportValues } from '../../utils/reportDisplayValues';
-import { calculateResultFlag, isAbnormalFlag } from '../../utils/resultFlags';
+import { buildReportContext, calculateResultFlag, isAbnormalFlag, selectReferenceRange } from '../../utils/resultFlags';
 
 function referenceFor(parameter, patient) {
-  const years = Number(patient?.age_years) || 0;
-  if (years > 0 && years < 18 && parameter.reference_range_child) {
-    return parameter.reference_range_child;
-  }
-  if (patient?.gender === 'female' && parameter.reference_range_female) {
-    return parameter.reference_range_female;
-  }
-  return parameter.reference_range_male
-    || parameter.reference_range_female
-    || parameter.reference_range_child
-    || '';
+  return selectReferenceRange(parameter, buildReportContext({
+    age_years: patient?.age_years,
+    patient_age: patient?.age_years,
+    age_months: patient?.age_months,
+    age_days: patient?.age_days,
+    gender: patient?.gender,
+    patient_gender: patient?.gender,
+  }));
 }
 
 function testsFromRegistration(registration) {

@@ -12,6 +12,8 @@ const emptyParamForm = (testId = '') => ({
   reference_range_male: '',
   reference_range_female: '',
   reference_range_child: '',
+  reference_range_adult: '',
+  reference_range_newborn: '',
   sample_value: '',
   critical_low: '',
   critical_high: '',
@@ -118,6 +120,8 @@ export default function TestDetails() {
       reference_range_male: row.reference_range_male || '',
       reference_range_female: row.reference_range_female || '',
       reference_range_child: row.reference_range_child || '',
+      reference_range_adult: row.reference_range_adult || '',
+      reference_range_newborn: row.reference_range_newborn || '',
       sample_value: row.sample_value || '',
       critical_low: row.critical_low ?? '',
       critical_high: row.critical_high ?? '',
@@ -149,6 +153,8 @@ export default function TestDetails() {
       reference_range_male: form.reference_range_male.trim(),
       reference_range_female: form.reference_range_female.trim(),
       reference_range_child: form.reference_range_child.trim(),
+      reference_range_adult: form.reference_range_adult.trim(),
+      reference_range_newborn: form.reference_range_newborn.trim(),
       sample_value: form.sample_value.trim(),
       analyzer_code: form.analyzer_code.trim(),
       sort_order: Number(form.sort_order) || 0,
@@ -332,12 +338,30 @@ export default function TestDetails() {
                           />
                         </div>
                         <div className="master-field">
-                          <label htmlFor="param-ref-child">Reference range (Child)</label>
+                          <label htmlFor="param-ref-child">Reference range (Children)</label>
                           <input
                             id="param-ref-child"
                             value={form.reference_range_child}
                             onChange={(e) => setField('reference_range_child', e.target.value)}
                             placeholder="e.g. 11.0 - 14.0"
+                          />
+                        </div>
+                        <div className="master-field">
+                          <label htmlFor="param-ref-adult">Reference range (Adult)</label>
+                          <input
+                            id="param-ref-adult"
+                            value={form.reference_range_adult}
+                            onChange={(e) => setField('reference_range_adult', e.target.value)}
+                            placeholder="e.g. 12.0 - 16.0"
+                          />
+                        </div>
+                        <div className="master-field">
+                          <label htmlFor="param-ref-newborn">Reference range (Baby)</label>
+                          <input
+                            id="param-ref-newborn"
+                            value={form.reference_range_newborn}
+                            onChange={(e) => setField('reference_range_newborn', e.target.value)}
+                            placeholder="e.g. 14.0 - 20.0"
                           />
                         </div>
                         <div className="master-field">
@@ -429,7 +453,9 @@ export default function TestDetails() {
                               <th>Method</th>
                               <th>Ref. Male</th>
                               <th>Ref. Female</th>
-                              <th>Ref. Child</th>
+                              <th>Ref. Children</th>
+                              <th>Ref. Adult</th>
+                              <th>Ref. Baby</th>
                               <th>Sample</th>
                               <th>Critical</th>
                               <th>Analyzer</th>
@@ -440,7 +466,7 @@ export default function TestDetails() {
                           <tbody>
                             {!parameters.length ? (
                               <tr>
-                                <td colSpan="12" className="empty-msg" data-label="">
+                                <td colSpan="14" className="empty-msg" data-label="">
                                   No parameters for this test yet.
                                 </td>
                               </tr>
@@ -452,7 +478,9 @@ export default function TestDetails() {
                                 <td data-label="Method">{row.method || '—'}</td>
                                 <td data-label="Ref. Male">{row.reference_range_male || '—'}</td>
                                 <td data-label="Ref. Female">{row.reference_range_female || '—'}</td>
-                                <td data-label="Ref. Child">{row.reference_range_child || '—'}</td>
+                                <td data-label="Ref. Children">{row.reference_range_child || '—'}</td>
+                                <td data-label="Ref. Adult">{row.reference_range_adult || '—'}</td>
+                                <td data-label="Ref. Baby">{row.reference_range_newborn || '—'}</td>
                                 <td data-label="Sample">{row.sample_value || '—'}</td>
                                 <td data-label="Critical">
                                   {row.critical_low ?? '—'} / {row.critical_high ?? '—'}

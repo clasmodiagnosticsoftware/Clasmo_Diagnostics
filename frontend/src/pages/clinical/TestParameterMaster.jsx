@@ -12,6 +12,8 @@ const emptyForm = () => ({
   reference_range_male: '',
   reference_range_female: '',
   reference_range_child: '',
+  reference_range_adult: '',
+  reference_range_newborn: '',
   critical_low: '',
   critical_high: '',
   is_active: true,
@@ -62,6 +64,8 @@ export default function TestParameterMaster() {
       reference_range_male: row.reference_range_male || '',
       reference_range_female: row.reference_range_female || '',
       reference_range_child: row.reference_range_child || '',
+      reference_range_adult: row.reference_range_adult || '',
+      reference_range_newborn: row.reference_range_newborn || '',
       critical_low: row.critical_low ?? '',
       critical_high: row.critical_high ?? '',
       is_active: row.is_active,
@@ -140,8 +144,16 @@ export default function TestParameterMaster() {
                 <input placeholder="e.g. 12.0-15.0" value={form.reference_range_female} onChange={(e) => setForm({ ...form, reference_range_female: e.target.value })} />
               </div>
               <div className="form-row">
-                <label>Ref. Range (Child)</label>
+                <label>Ref. Range (Children)</label>
                 <input placeholder="e.g. 11.0-14.0" value={form.reference_range_child} onChange={(e) => setForm({ ...form, reference_range_child: e.target.value })} />
+              </div>
+              <div className="form-row">
+                <label>Ref. Range (Adult)</label>
+                <input placeholder="e.g. 12.0-16.0" value={form.reference_range_adult} onChange={(e) => setForm({ ...form, reference_range_adult: e.target.value })} />
+              </div>
+              <div className="form-row">
+                <label>Ref. Range (Baby)</label>
+                <input placeholder="e.g. 14.0-20.0" value={form.reference_range_newborn} onChange={(e) => setForm({ ...form, reference_range_newborn: e.target.value })} />
               </div>
               <div className="form-row">
                 <label>Critical Low</label>
@@ -187,7 +199,9 @@ export default function TestParameterMaster() {
                   <th>Unit</th>
                   <th>Male</th>
                   <th>Female</th>
-                  <th>Child</th>
+                  <th>Children</th>
+                  <th>Adult</th>
+                  <th>Baby</th>
                   <th>Critical</th>
                   <th>Active</th>
                   <th>Actions</th>
@@ -195,7 +209,7 @@ export default function TestParameterMaster() {
               </thead>
               <tbody>
                 {!parameters.length ? (
-                  <tr><td colSpan="9" className="empty-msg" data-label="">No parameters found.</td></tr>
+                  <tr><td colSpan="11" className="empty-msg" data-label="">No parameters found.</td></tr>
                 ) : parameters.map((p) => (
                   <tr key={p.id}>
                     <td data-label="Test">{p.test_name}</td>
@@ -203,7 +217,9 @@ export default function TestParameterMaster() {
                     <td data-label="Unit">{p.unit}</td>
                     <td data-label="Male">{p.reference_range_male}</td>
                     <td data-label="Female">{p.reference_range_female}</td>
-                    <td data-label="Child">{p.reference_range_child}</td>
+                    <td data-label="Children">{p.reference_range_child}</td>
+                    <td data-label="Adult">{p.reference_range_adult}</td>
+                    <td data-label="Baby">{p.reference_range_newborn}</td>
                     <td data-label="Critical">{p.critical_low ?? '—'} / {p.critical_high ?? '—'}</td>
                     <td data-label="Active">{p.is_active ? 'Yes' : 'No'}</td>
                     <td data-label="Actions">

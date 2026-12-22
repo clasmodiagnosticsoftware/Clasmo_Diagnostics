@@ -364,26 +364,42 @@ def build_patient_report_by_barcode(barcode, *, test_filter='cbc', user=None):
         else (patient.gender or '—')
     )
     age_years = patient.age_years or 0
-    reg_dt = None
-    if registration:
-        reg_dt = registration.created_at or registration.registration_date
 
-    demographics = {
-        'patient_name': f'{patient.title} {patient.patient_name}'.strip(),
-        'patient_id': patient.patient_id or '',
-        'age_years': age_years,
-        'age_display': f'{age_years} Y',
-        'gender': patient.gender or '',
-        'gender_label': gender_label,
-        'age_gender': f'{age_years} Y / {gender_label}',
-        'lab_code': registration.lab_code if registration else '',
-        'registration_id': registration.id if registration else None,
-        'registration_date': reg_dt.strftime('%d-%m-%Y %H:%M') if reg_dt else '',
-        'doctor_name': patient.doctor_name or '—',
-        'barcode': link.barcode,
-        'sample_type': link.sample_type or '',
-        'mobile': patient.mobile or '',
-    }
+    if registration:
+        from .clinical_utils import patient_details_payload
+        demographics = patient_details_payload(registration)
+        demographics.update({
+            'patient_id': patient.patient_id or '',
+            'age_display': demographics.get('age_display') or f'{age_years} Y',
+            'gender': patient.gender or '',
+            'gender_label': gender_label,
+            'age_gender': demographics.get('age_display') or f'{age_years} Y / {gender_label}',
+            'registration_id': registration.id,
+            'barcode': link.barcode,
+            'sample_type': link.sample_type or '',
+        })
+    else:
+        demographics = {
+            'patient_name': f'{patient.title} {patient.patient_name}'.strip(),
+            'patient_id': patient.patient_id or '',
+            'age_years': age_years,
+            'age_display': f'{age_years} Y',
+            'gender': patient.gender or '',
+            'gender_label': gender_label,
+            'age_gender': f'{age_years} Y / {gender_label}',
+            'lab_code': '',
+            'registration_id': None,
+            'registration_date': '',
+            'doctor_name': patient.doctor_name or '—',
+            'barcode': link.barcode,
+            'sample_type': link.sample_type or '',
+            'mobile': patient.mobile or '',
+            'patient_type': patient.patient_type or 'O.P.D.',
+            'affiliation': (patient.affiliation or '').strip(),
+            'sample_collected_at': '',
+            'reported_on': '',
+            'pathologist_name': '',
+        }
 
     if not registration:
         return {
@@ -425,6 +441,8 @@ def build_patient_report_by_barcode(barcode, *, test_filter='cbc', user=None):
             'reference_range_male': param.reference_range_male,
             'reference_range_female': param.reference_range_female,
             'reference_range_child': param.reference_range_child,
+            'reference_range_adult': param.reference_range_adult,
+            'reference_range_newborn': param.reference_range_newborn,
             'sort_order': param.sort_order,
         })
 

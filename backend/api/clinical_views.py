@@ -18,7 +18,13 @@ from .clinical_serializers import (
     TestParameterSerializer,
 )
 from .calculated_parameters import calculated_value_updates
-from .clinical_utils import calculate_flag
+from .clinical_utils import (
+    calculate_flag,
+    clip_reference_range,
+    compose_reference_range_display,
+    is_detailed_reference_block,
+    patient_details_payload,
+)
 from .franchise_scope import scope_registrations_for_user
 from .models import Registration, RegistrationTest, Report, ReportValue, Test, TestParameter, User
 from .parameter_import import (
@@ -73,33 +79,7 @@ class TestParameterDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 def _patient_details_payload(registration):
-    patient = registration.patient
-    gender = 'M' if patient.gender == 'male' else 'F' if patient.gender == 'female' else '—'
-    regn_dt = registration.created_at or registration.registration_date
-    barcode = (
-        registration.linked_barcodes.filter(is_active=True)
-        .order_by('id')
-        .values_list('barcode', flat=True)
-        .first()
-    ) or ''
-    return {
-        'title': patient.title,
-        'patient_name': patient.patient_name,
-        'full_name': f'{patient.title} {patient.patient_name}'.strip(),
-        'lab_code': registration.lab_code,
-        'gender_display': gender,
-        'age_years': patient.age_years,
-        'age_months': patient.age_months,
-        'age_days': patient.age_days,
-        'age_display': f'{gender}-{patient.age_years}(Y){patient.age_months}(M){patient.age_days}(D)',
-        'collection_center': patient.collection_center or '—',
-        'doctor_name': patient.doctor_name or '—',
-        'affiliation': patient.affiliation or patient.patient_type or '—',
-        'patient_type': patient.patient_type or 'O.P.D.',
-        'mobile': patient.mobile or '',
-        'barcode': barcode,
-        'registration_date': regn_dt.strftime('%d-%m-%Y %H:%M:%S') if regn_dt else '',
-    }
+    return patient_details_payload(registration)
 
 
 ENTER_RESULT_ROLES = {
@@ -575,24 +555,57 @@ def _save_report_format(test, data):
 
     kept_ids = []
     for index, (row, pname) in enumerate(cleaned, start=1):
-        ref = (row.get('reference_range') or row.get('reference_range_display') or '').strip()
-        payload = {
-            'parameter_name': pname[:200],
-            'unit': (row.get('unit') or '')[:50],
-            'method': (row.get('method') or '')[:100],
-            'reference_range_male': ref[:100],
-            'reference_range_display': ref,
-            'sample_value': row.get('sample_value') or '',
-            'formula': (row.get('formula') or '').strip(),
-            'sort_order': index,
-            'is_active': True,
-        }
+        male = clip_reference_range(row.get('reference_range_male'))
+        female = clip_reference_range(row.get('reference_range_female'))
+        child = clip_reference_range(row.get('reference_range_child'))
+        adult = clip_reference_range(row.get('reference_range_adult'))
+        newborn = clip_reference_range(row.get('reference_range_newborn'))
+        legacy_ref = (row.get('reference_range') or row.get('reference_range_display') or '').strip()
+        has_split_ranges = any(
+            key in row
+            for key in (
+                'reference_range_male',
+                'reference_range_female',
+                'reference_range_child',
+                'reference_range_adult',
+                'reference_range_newborn',
+            )
+        )
+        if not has_split_ranges and legacy_ref:
+            male = clip_reference_range(legacy_ref)
+            adult = adult or male
+
         param = None
         raw_id = row.get('id')
         if raw_id:
             param = TestParameter.objects.filter(pk=raw_id, test=test).first()
         if param is None:
             param = TestParameter.objects.filter(test=test, parameter_name=pname).first()
+
+        existing_display = (param.reference_range_display if param else '') or ''
+        composed = compose_reference_range_display(newborn, child, male, female, adult)
+        if is_detailed_reference_block(existing_display):
+            display = existing_display
+        elif composed:
+            display = composed
+        else:
+            display = legacy_ref
+
+        payload = {
+            'parameter_name': pname[:200],
+            'unit': (row.get('unit') or '')[:50],
+            'method': (row.get('method') or '')[:100],
+            'reference_range_male': male,
+            'reference_range_female': female,
+            'reference_range_child': child,
+            'reference_range_adult': adult,
+            'reference_range_newborn': newborn,
+            'reference_range_display': display,
+            'sample_value': row.get('sample_value') or '',
+            'formula': (row.get('formula') or '').strip(),
+            'sort_order': index,
+            'is_active': True,
+        }
         if param:
             for key, value in payload.items():
                 setattr(param, key, value)

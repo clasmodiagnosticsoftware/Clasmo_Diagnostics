@@ -26,50 +26,62 @@ function parseRange(rangeStr) {
   return single == null ? [null, null] : [single, single];
 }
 
+function adultRangeForGender(parameter, gender) {
+  const male = (parameter.reference_range_male || '').trim();
+  const female = (parameter.reference_range_female || '').trim();
+  const adult = (parameter.reference_range_adult || '').trim();
+  const parsedAdult = parseAgeBandedRanges(parameter.reference_range_display || '').adult || '';
+  if (gender === 'female') return female || adult || parsedAdult || male;
+  if (gender === 'male') return male || adult || parsedAdult || female;
+  return adult || parsedAdult || male || female;
+}
+
 export function selectReferenceRange(parameter, report) {
   const details = report?.patient_details || report || {};
   const ageBand = resolvePatientAgeBand(report?.patient_details ? report : details);
   const gender = (report?.patient_gender ?? details.gender ?? details.patient_gender ?? '').toLowerCase();
   const display = (parameter.reference_range_display || '').trim();
+  const newborn = (parameter.reference_range_newborn || '').trim();
+  const child = (parameter.reference_range_child || '').trim();
+  const adult = (parameter.reference_range_adult || '').trim();
+  const male = (parameter.reference_range_male || '').trim();
+  const female = (parameter.reference_range_female || '').trim();
+  const bands = parseAgeBandedRanges(display);
 
-  if (ageBand) {
-    const bandedRange = selectBandedReferenceRange(parameter, ageBand);
-    if (bandedRange) return bandedRange;
-
-    if (ageBand === 'child' && parameter.reference_range_child) {
-      return parameter.reference_range_child;
-    }
-    if (ageBand === 'adult') {
-      if (gender === 'female' && parameter.reference_range_female) {
-        return parameter.reference_range_female;
-      }
-      if (parameter.reference_range_male) return parameter.reference_range_male;
-      if (parameter.reference_range_female) return parameter.reference_range_female;
-    }
+  if (ageBand === 'newborn') {
+    const selected = newborn || bands.newborn || child || adult || male || female;
+    if (selected) return selected;
+  } else if (ageBand === 'child') {
+    const selected = child || bands.child || adult || male || female || newborn;
+    if (selected) return selected;
+  } else if (ageBand === 'adult') {
+    const selected = adultRangeForGender(parameter, gender);
+    if (selected) return selected;
   }
 
   const age = report?.patient_age ?? details.age_years ?? 0;
-  if (age > 0 && age < 18 && parameter.reference_range_child) {
-    return parameter.reference_range_child;
+  if (age > 0 && age < 18 && child) {
+    return child;
   }
-  if (gender === 'female' && parameter.reference_range_female) {
-    return parameter.reference_range_female;
+  if (gender === 'female' && female) {
+    return female;
   }
 
-  const legacy = parameter.reference_range_male
-    || parameter.reference_range_female
-    || parameter.reference_range_child
+  const legacy = male
+    || female
+    || adult
+    || child
+    || newborn
     || parameter.reference_range
     || '';
 
   if (legacy) return legacy;
 
   if (display && hasAgeBandedDisplay(display)) {
-    const bands = parseAgeBandedRanges(display);
     return bands.adult || bands.child || bands.newborn || '';
   }
 
-  return '';
+  return display;
 }
 
 export function calculateResultFlag(value, parameter, report) {
@@ -105,6 +117,8 @@ export function resolveResultFlag(row, value, reportContext) {
     reference_range_male: row.reference_range_male,
     reference_range_female: row.reference_range_female,
     reference_range_child: row.reference_range_child,
+    reference_range_adult: row.reference_range_adult,
+    reference_range_newborn: row.reference_range_newborn,
     reference_range_display: row.reference_range_display,
     critical_low: row.critical_low,
     critical_high: row.critical_high,

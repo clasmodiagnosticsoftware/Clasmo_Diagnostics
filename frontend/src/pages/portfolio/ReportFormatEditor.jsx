@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import { rangesFromParameter } from '../../utils/referenceRangeByAge';
+
+const RANGE_FIELDS = [
+  ['reference_range_newborn', 'Baby'],
+  ['reference_range_child', 'Children'],
+  ['reference_range_male', 'Male'],
+  ['reference_range_female', 'Female'],
+  ['reference_range_adult', 'Adult'],
+];
 
 function emptyRow() {
   return {
@@ -9,7 +18,11 @@ function emptyRow() {
     unit: '',
     method: '',
     formula: '',
-    reference_range: '',
+    reference_range_newborn: '',
+    reference_range_child: '',
+    reference_range_male: '',
+    reference_range_female: '',
+    reference_range_adult: '',
     sample_value: '',
   };
 }
@@ -22,7 +35,7 @@ function rowsFromParameters(parameters) {
     unit: param.unit || '',
     method: param.method || '',
     formula: param.formula || '',
-    reference_range: param.reference_range_display || param.reference_range_male || '',
+    ...rangesFromParameter(param),
     sample_value: param.sample_value || '',
   }));
   return list.length ? list : [emptyRow()];
@@ -136,7 +149,11 @@ export default function ReportFormatEditor({
           unit: row.unit,
           method: row.method,
           formula: row.formula,
-          reference_range: row.reference_range,
+          reference_range_newborn: row.reference_range_newborn,
+          reference_range_child: row.reference_range_child,
+          reference_range_male: row.reference_range_male,
+          reference_range_female: row.reference_range_female,
+          reference_range_adult: row.reference_range_adult,
           sample_value: row.sample_value,
         })),
     };
@@ -185,7 +202,6 @@ export default function ReportFormatEditor({
           <span>Unit</span>
           <span>Method</span>
           <span>Formula</span>
-          <span>Reference range</span>
           <span>Sample result</span>
           <span />
         </div>
@@ -233,11 +249,6 @@ export default function ReportFormatEditor({
               placeholder="(Urea) / 2.14"
             />
             <input
-              value={row.reference_range}
-              onChange={(e) => updateRow(row.key, 'reference_range', e.target.value)}
-              placeholder="Reference range"
-            />
-            <input
               value={row.sample_value}
               onChange={(e) => updateRow(row.key, 'sample_value', e.target.value)}
               placeholder="Optional"
@@ -249,6 +260,18 @@ export default function ReportFormatEditor({
             >
               Remove
             </button>
+            <div className="report-format-range-grid">
+              {RANGE_FIELDS.map(([field, label]) => (
+                <label key={field} className="report-format-range-field">
+                  <span>{label}</span>
+                  <input
+                    value={row[field]}
+                    onChange={(e) => updateRow(row.key, field, e.target.value)}
+                    placeholder={`${label} range`}
+                  />
+                </label>
+              ))}
+            </div>
           </div>
         ))}
         <button type="button" className="btn-outline" onClick={() => setRows((prev) => [...prev, emptyRow()])}>

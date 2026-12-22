@@ -61,3 +61,49 @@ class ReferenceRangeByAgeTests(TestCase):
         self.assertEqual(calculate_flag('50', param, SimpleNamespace(age_years=8, gender='male')), ReportValue.FLAG_LOW)
         self.assertEqual(calculate_flag('200', param, SimpleNamespace(age_years=0, gender='male')), ReportValue.FLAG_NORMAL)
         self.assertEqual(calculate_flag('100', param, SimpleNamespace(age_years=0, gender='male')), ReportValue.FLAG_LOW)
+
+    def test_select_dedicated_age_and_sex_ranges(self):
+        param = SimpleNamespace(
+            reference_range_display='',
+            reference_range_male='13-17',
+            reference_range_female='12-15',
+            reference_range_child='11-14',
+            reference_range_adult='12-16',
+            reference_range_newborn='14-20',
+            critical_low=None,
+            critical_high=None,
+        )
+        self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=0, gender='female')),
+            '14-20',
+        )
+        self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=8, gender='male')),
+            '11-14',
+        )
+        self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=40, gender='male')),
+            '13-17',
+        )
+        self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=40, gender='female')),
+            '12-15',
+        )
+        self.assertEqual(calculate_flag('10', param, SimpleNamespace(age_years=8, gender='male')), ReportValue.FLAG_LOW)
+        self.assertEqual(calculate_flag('12', param, SimpleNamespace(age_years=8, gender='male')), ReportValue.FLAG_NORMAL)
+        self.assertEqual(calculate_flag('18', param, SimpleNamespace(age_years=40, gender='male')), ReportValue.FLAG_HIGH)
+        self.assertEqual(calculate_flag('14', param, SimpleNamespace(age_years=40, gender='female')), ReportValue.FLAG_NORMAL)
+
+    def test_adult_range_used_when_sex_range_missing(self):
+        param = SimpleNamespace(
+            reference_range_display='',
+            reference_range_male='',
+            reference_range_female='',
+            reference_range_child='',
+            reference_range_adult='70-110',
+            reference_range_newborn='',
+        )
+        self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=32, gender='female')),
+            '70-110',
+        )

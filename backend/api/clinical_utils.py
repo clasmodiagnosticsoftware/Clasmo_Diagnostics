@@ -1,12 +1,66 @@
 import re
 from decimal import Decimal, InvalidOperation
 
-from .models import ReportValue
+from django.utils import timezone
+
+from .models import Report, ReportValue
 
 RANGE_TOKEN_RE = re.compile(
-    r'^([\d.]+\s*-\s*[\d.]+|<\s*[\d.]+|>\s*[\d.]+)',
+    r'([\d.]+\s*-\s*[\d.]+|<\s*[\d.]+|>\s*[\d.]+)',
     re.IGNORECASE,
 )
+RANGE_FIELD_MAX = 200
+
+
+def _range_text(parameter, name):
+    return (getattr(parameter, name, None) or '').strip()
+
+
+def clip_reference_range(value):
+    return str(value or '').strip()[:RANGE_FIELD_MAX]
+
+
+def compose_reference_range_display(newborn='', child='', male='', female='', adult=''):
+    lines = []
+    if newborn:
+        lines.append(f'Baby: {newborn}')
+    if child:
+        lines.append(f'Children: {child}')
+    if male:
+        lines.append(f'Male: {male}')
+    if female:
+        lines.append(f'Female: {female}')
+    if adult:
+        lines.append(f'Adult: {adult}')
+    return '\n'.join(lines)
+
+
+def is_detailed_reference_block(text=''):
+    body = str(text or '').strip()
+    if not body:
+        return False
+    if re.search(r'Menstruation period|Follicular phase|Mid Luteal|post menopause', body, re.I):
+        return True
+    if (
+        re.search(r'\bPregnancy\b', body, re.I)
+        and re.search(r'trimester|primester', body, re.I)
+        and re.search(r'Follicular|Menstruation|post menopause', body, re.I)
+    ):
+        return True
+    if re.search(r'REFERENCE GROUP|< 6 months|6 months.–.18 years|· Males|· Females', body, re.I):
+        return True
+    if (
+        re.search(r'Negative:\s*<', body, re.I)
+        and re.search(r'equivocal', body, re.I)
+        and re.search(r'positive', body, re.I)
+        and not re.search(r'< 1\.0\s*:\s*Negative', body, re.I)
+    ):
+        return True
+    if re.search(r'Adults', body, re.I) and re.search(r'Males|Females', body, re.I):
+        return True
+    if re.search(r'Iron Deficiency', body, re.I) and re.search(r'Iron Overload', body, re.I):
+        return True
+    return False
 
 
 def parse_numeric(value):
@@ -52,7 +106,7 @@ def parse_range(range_str):
 
 def _classify_age_band_line(line):
     lower = line.lower()
-    if re.search(r'new\s*-?\s*born|neonat|neonate|infant', lower):
+    if re.search(r'new\s*-?\s*born|neonat|neonate|infant|\bbaby\b|\bbabies\b', lower):
         return 'newborn'
     if re.search(r'\bchildren\b|\bchild\b|\bpediatric\b|\bpaediatric\b', lower):
         return 'child'
@@ -74,7 +128,7 @@ def parse_age_banded_ranges(display_text=''):
         band = _classify_age_band_line(line)
         if not band:
             continue
-        match = RANGE_TOKEN_RE.match(line)
+        match = RANGE_TOKEN_RE.search(line)
         if not match:
             continue
         token = re.sub(r'\s+', ' ', match.group(1)).strip()
@@ -100,16 +154,19 @@ def resolve_patient_age_band(patient):
 def _select_banded_reference_range(parameter, age_band):
     if not age_band:
         return ''
-    display = (parameter.reference_range_display or '').strip()
+    display = _range_text(parameter, 'reference_range_display')
     banded = parse_age_banded_ranges(display)
-    if banded.get(age_band):
-        return banded[age_band]
-    if age_band == 'child' and parameter.reference_range_child:
-        return parameter.reference_range_child
+    if age_band == 'newborn':
+        return _range_text(parameter, 'reference_range_newborn') or banded.get('newborn') or ''
+    if age_band == 'child':
+        return _range_text(parameter, 'reference_range_child') or banded.get('child') or ''
     if age_band == 'adult':
-        male = (parameter.reference_range_male or '').strip()
-        female = (parameter.reference_range_female or '').strip()
-        return male or female
+        return (
+            _range_text(parameter, 'reference_range_adult')
+            or banded.get('adult')
+            or _range_text(parameter, 'reference_range_male')
+            or _range_text(parameter, 'reference_range_female')
+        )
     return ''
 
 
@@ -120,32 +177,56 @@ def is_child_patient(patient):
     return years < 18
 
 
+def _adult_range_for_gender(parameter, gender):
+    male = _range_text(parameter, 'reference_range_male')
+    female = _range_text(parameter, 'reference_range_female')
+    adult = _range_text(parameter, 'reference_range_adult')
+    display = _range_text(parameter, 'reference_range_display')
+    parsed_adult = parse_age_banded_ranges(display).get('adult') or ''
+    if gender == 'female':
+        return female or adult or parsed_adult or male
+    if gender == 'male':
+        return male or adult or parsed_adult or female
+    return adult or parsed_adult or male or female
+
+
 def select_reference_range(parameter, patient):
     age_band = resolve_patient_age_band(patient)
-    banded_range = _select_banded_reference_range(parameter, age_band)
-    if banded_range:
-        return banded_range
+    gender = (getattr(patient, 'gender', None) or '').strip().lower()
+    newborn = _range_text(parameter, 'reference_range_newborn')
+    child = _range_text(parameter, 'reference_range_child')
+    adult = _range_text(parameter, 'reference_range_adult')
+    male = _range_text(parameter, 'reference_range_male')
+    female = _range_text(parameter, 'reference_range_female')
+    display = _range_text(parameter, 'reference_range_display')
+    banded = parse_age_banded_ranges(display)
 
-    if is_child_patient(patient) and parameter.reference_range_child:
-        return parameter.reference_range_child
-    if patient.gender == 'female' and parameter.reference_range_female:
-        return parameter.reference_range_female
+    if age_band == 'newborn':
+        selected = newborn or banded.get('newborn') or child or adult or male or female
+        if selected:
+            return selected
+    elif age_band == 'child':
+        selected = child or banded.get('child') or adult or male or female or newborn
+        if selected:
+            return selected
+    elif age_band == 'adult':
+        selected = _adult_range_for_gender(parameter, gender)
+        if selected:
+            return selected
 
-    legacy = (
-        parameter.reference_range_male
-        or parameter.reference_range_female
-        or parameter.reference_range_child
-        or ''
-    )
+    if is_child_patient(patient) and child:
+        return child
+    if gender == 'female' and female:
+        return female
+
+    legacy = male or female or adult or child or newborn
     if legacy:
         return legacy
 
-    display = (parameter.reference_range_display or '').strip()
     if display and has_age_banded_display(display):
-        bands = parse_age_banded_ranges(display)
-        return bands['adult'] or bands['child'] or bands['newborn'] or ''
+        return banded['adult'] or banded['child'] or banded['newborn'] or ''
 
-    return ''
+    return display
 
 
 def calculate_flag(value, parameter, patient):
@@ -167,3 +248,95 @@ def calculate_flag(value, parameter, patient):
         return ReportValue.FLAG_HIGH
 
     return ReportValue.FLAG_NORMAL
+
+
+_DATETIME_HINT_RE = re.compile(
+    r'(\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})'
+)
+
+
+def format_report_datetime(value):
+    if not value:
+        return ''
+    if hasattr(value, 'strftime'):
+        dt = value
+        if timezone.is_aware(dt):
+            dt = timezone.localtime(dt)
+        return dt.strftime('%d-%m-%Y %H:%M:%S')
+    return str(value).strip()
+
+
+def _looks_like_datetime(text):
+    return bool(_DATETIME_HINT_RE.search(str(text or '')))
+
+
+def collection_datetime_for_registration(registration):
+    """Best available sample collection timestamp for the printed report."""
+    patient = registration.patient
+    stored = (patient.sample_collected_at or '').strip()
+    if stored and _looks_like_datetime(stored):
+        return stored
+
+    links = list(
+        registration.linked_barcodes.filter(is_active=True).order_by('id')
+    )
+    scanned = [link.sample_scanned_at for link in links if link.sample_scanned_at]
+    if scanned:
+        return format_report_datetime(min(scanned))
+    linked = [link.linked_at for link in links if link.linked_at]
+    if linked:
+        return format_report_datetime(min(linked))
+
+    fallback = registration.created_at or registration.registration_date
+    return format_report_datetime(fallback)
+
+
+def patient_details_payload(registration):
+    patient = registration.patient
+    gender = 'M' if patient.gender == 'male' else 'F' if patient.gender == 'female' else '—'
+    regn_dt = registration.created_at or registration.registration_date
+    barcode = (
+        registration.linked_barcodes.filter(is_active=True)
+        .order_by('id')
+        .values_list('barcode', flat=True)
+        .first()
+    ) or ''
+
+    report = getattr(registration, 'clinical_report', None)
+    if report is None:
+        report = Report.objects.filter(registration=registration).select_related('verified_by').first()
+    elif getattr(report, 'verified_by_id', None) and getattr(report, 'verified_by', None) is None:
+        report = Report.objects.filter(pk=report.pk).select_related('verified_by').first()
+
+    reported_on = ''
+    pathologist_name = ''
+    if report and report.status == Report.STATUS_VERIFIED:
+        reported_on = format_report_datetime(report.updated_at)
+        verifier = report.verified_by
+        if verifier:
+            pathologist_name = (verifier.display_name or verifier.username or '').strip()
+
+    affiliation = (patient.affiliation or '').strip()
+    return {
+        'title': patient.title,
+        'patient_name': patient.patient_name,
+        'full_name': f'{patient.title} {patient.patient_name}'.strip(),
+        'lab_code': registration.lab_code,
+        'gender_display': gender,
+        'gender': patient.gender or '',
+        'age_years': patient.age_years,
+        'age_months': patient.age_months,
+        'age_days': patient.age_days,
+        'age_display': f'{gender}-{patient.age_years}(Y){patient.age_months}(M){patient.age_days}(D)',
+        'collection_center': patient.collection_center or '—',
+        'doctor_name': patient.doctor_name or '—',
+        'affiliation': affiliation,
+        'patient_type': patient.patient_type or 'O.P.D.',
+        'mobile': patient.mobile or '',
+        'barcode': barcode,
+        'registration_date': format_report_datetime(regn_dt),
+        'sample_collected_at': collection_datetime_for_registration(registration),
+        'reported_on': reported_on,
+        'pathologist_name': pathologist_name,
+        'report_status': report.status if report else Report.STATUS_PENDING,
+    }

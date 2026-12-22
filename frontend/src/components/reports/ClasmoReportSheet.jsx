@@ -7,6 +7,7 @@ import {
   resolveResultFlag,
   selectReferenceRange,
 } from '../../utils/resultFlags';
+import { formatAllReferenceRanges } from '../../utils/referenceRangeByAge';
 
 export const CLASMO_LETTERHEAD = {
   phones: ['+91 9272173712', '+91 8446844726'],
@@ -32,6 +33,8 @@ function rowIsQualitative(row) {
     row?.reference_range_male,
     row?.reference_range_female,
     row?.reference_range_child,
+    row?.reference_range_adult,
+    row?.reference_range_newborn,
     row?.reference_range_display,
   ];
   return fields.every((value) => !(value || '').trim());
@@ -329,11 +332,15 @@ function pickRangeForCategory(row, category) {
   const male = (row.reference_range_male || '').trim();
   const female = (row.reference_range_female || '').trim();
   const child = (row.reference_range_child || '').trim();
+  const adult = (row.reference_range_adult || '').trim();
+  const newborn = (row.reference_range_newborn || '').trim();
   const selected = (row.reference_range || '').trim();
   const param = {
     reference_range_male: male,
     reference_range_female: female,
     reference_range_child: child,
+    reference_range_adult: adult,
+    reference_range_newborn: newborn,
     reference_range: selected,
     reference_range_display: row.reference_range_display,
   };
@@ -351,9 +358,9 @@ function pickRangeForCategory(row, category) {
     const banded = selectReferenceRange(param, buildReportContext({ age_years: 30 }));
     if (banded) return banded;
   }
-  if (category === 'female') return female || selected || male || child;
-  if (category === 'male') return male || selected || female || child;
-  return selected || male || female || child;
+  if (category === 'female') return female || adult || selected || male || child;
+  if (category === 'male') return male || adult || selected || female || child;
+  return selected || adult || male || female || child || newborn;
 }
 
 function shortReferenceFields(param) {
@@ -362,6 +369,8 @@ function shortReferenceFields(param) {
     (param.reference_range_male || '').trim(),
     (param.reference_range_female || '').trim(),
     (param.reference_range_child || '').trim(),
+    (param.reference_range_adult || '').trim(),
+    (param.reference_range_newborn || '').trim(),
   ].filter(Boolean);
 }
 
@@ -394,10 +403,12 @@ export function referenceInterval(param, demographics = {}) {
 
   const display = (param.reference_range_display || '').trim();
   const shorts = shortReferenceFields(param);
+  const listed = formatAllReferenceRanges(param);
 
   if (display && useDetailedReferenceBlock(display)) {
     return shorts[0] || '';
   }
+  if (listed) return listed;
   if (display) return display;
   return shorts[0] || '';
 }
@@ -528,20 +539,28 @@ function referenceRowsForParameter(row, category) {
   const male = (row.reference_range_male || '').trim();
   const female = (row.reference_range_female || '').trim();
   const child = (row.reference_range_child || '').trim();
+  const adult = (row.reference_range_adult || '').trim();
+  const newborn = (row.reference_range_newborn || '').trim();
   const selected = (row.reference_range || '').trim();
-  const demographicCount = [male, female, child].filter(Boolean).length;
+  const demographicCount = [male, female, child, adult, newborn].filter(Boolean).length;
 
   // Before patient entry: hide Male / Female / Child triples.
   if (!category) {
     if (demographicCount > 1) return [];
-    if (male && !female && !child) {
+    if (male && !female && !child && !adult && !newborn) {
       return [{ category: name || 'Reference', range: male }];
     }
-    if (female && !male && !child) {
+    if (female && !male && !child && !adult && !newborn) {
       return [{ category: name || 'Reference', range: female }];
     }
-    if (child && !male && !female) {
+    if (child && !male && !female && !adult && !newborn) {
       return [{ category: name || 'Reference', range: child }];
+    }
+    if (adult && !male && !female && !child && !newborn) {
+      return [{ category: name || 'Reference', range: adult }];
+    }
+    if (newborn && !male && !female && !child && !adult) {
+      return [{ category: name || 'Reference', range: newborn }];
     }
     if (selected) return [{ category: name || 'Reference', range: selected }];
     return [];
@@ -922,6 +941,10 @@ export default function ClasmoReportSheet({
   const barcode = demoValue(demographics.barcode);
   const regDate = demoValue(demographics.registration_date);
   const repDate = demoValue(demographics.reported_on);
+  const collTime = demoValue(demographics.sample_collected_at);
+  const patientType = demoValue(demographics.patient_type);
+  const affiliation = demoValue(demographics.affiliation);
+  const pathologistName = demoValue(demographics.pathologist_name);
 
   const sharedUnit = sheetRows.length
     && sheetRows.every((row) => (row.unit || '') === (sheetRows[0].unit || ''))
@@ -964,14 +987,17 @@ export default function ClasmoReportSheet({
             <Field label="PT Name:" value={ptName.text} blank={ptName.blank} />
             <Field label="Age / Sex:" value={ageSex.text} blank={ageSex.blank} />
             <Field label="Ref By:" value={refBy.text} blank={refBy.blank} />
+            <Field label="Type:" value={patientType.text} blank={patientType.blank} />
           </div>
           <div className="clasmo-report-patient-col">
             <Field label="Reg No:" value={regNo.text} blank={regNo.blank} />
             <Field label="Barcode:" value={barcode.text} blank={barcode.blank} />
             <Field label="INV:" value={displayTitle} blank={false} className="clasmo-report-field--inv" />
+            <Field label="Activity:" value={affiliation.text} blank={affiliation.blank} />
           </div>
           <div className="clasmo-report-patient-col">
             <Field label="Reg. Date:" value={regDate.text} blank={regDate.blank} />
+            <Field label="Coll. Time:" value={collTime.text} blank={collTime.blank} />
             <Field label="Rep. Date:" value={repDate.text} blank={repDate.blank} />
             <Field label="Sample:" value={sampleLabel} blank={false} />
           </div>
@@ -1175,6 +1201,18 @@ export default function ClasmoReportSheet({
         {!isNarrative && isEndMarker ? (
           <p className="clasmo-report-end-marker" style={END_MARKER_INLINE_STYLE}>{endOfReport}</p>
         ) : null}
+
+        <div className="clasmo-report-signoff">
+          <div className="clasmo-report-signoff-block">
+            <div className="clasmo-report-signoff-line">
+              {pathologistName.blank ? '' : pathologistName.text}
+            </div>
+            <div className="clasmo-report-signoff-name">
+              {pathologistName.blank ? 'Pathologist' : pathologistName.text}
+            </div>
+            <div className="clasmo-report-signoff-role">Pathologist Signature</div>
+          </div>
+        </div>
       </div>
 
       {showLetterhead ? (
@@ -1458,7 +1496,7 @@ const CLASMO_REPORT_PRINT_CSS = `
     }
     .clasmo-report-field {
       display: grid !important;
-      grid-template-columns: 70px minmax(0, 1fr) !important;
+      grid-template-columns: 78px minmax(0, 1fr) !important;
       gap: 4px !important;
       font-size: 10px !important;
       line-height: 1.3 !important;
@@ -1653,6 +1691,28 @@ const CLASMO_REPORT_PRINT_CSS = `
       font-size: 10px !important;
       color: #000 !important;
     }
+    .clasmo-report-signoff {
+      display: flex !important;
+      justify-content: flex-end !important;
+      margin: 2mm 10mm 3mm 12mm !important;
+    }
+    .clasmo-report-signoff-block {
+      min-width: 52mm !important;
+      text-align: center !important;
+    }
+    .clasmo-report-signoff-line {
+      min-height: 10mm !important;
+      border-bottom: 1px solid #000 !important;
+      font-size: 12px !important;
+      font-style: italic !important;
+      padding-bottom: 1mm !important;
+    }
+    .clasmo-report-signoff-name,
+    .clasmo-report-signoff-role {
+      font-size: 10px !important;
+      font-weight: 700 !important;
+      color: #000 !important;
+    }
     .clasmo-report-clinical h4 {
       margin: 0 0 3px !important;
       font-size: 10.5px !important;
@@ -1772,6 +1832,20 @@ function sanitizeDownloadFilename(value) {
     .replace(/[^\w.-]+/g, '_')
     .replace(/_+/g, '_')
     .slice(0, 120) || 'Clasmo-Report';
+}
+
+export function buildClasmoReportDownloadName({
+  patientName = '',
+  labCode = '',
+  fallback = 'report',
+} = {}) {
+  const parts = ['Clasmo-Report'];
+  const name = String(patientName || '').trim();
+  const lab = String(labCode || '').trim();
+  if (name) parts.push(name);
+  if (lab) parts.push(lab);
+  if (parts.length === 1 && fallback) parts.push(fallback);
+  return `${sanitizeDownloadFilename(parts.join('-'))}.html`;
 }
 
 /** Download report as a self-contained HTML file (open → Print → Save as PDF). */

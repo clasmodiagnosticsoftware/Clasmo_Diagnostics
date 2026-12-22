@@ -5,8 +5,9 @@ import Layout from '../../components/Layout';
 import ClasmoReportSheet, {
   downloadClasmoReport,
   printClasmoReport,
-  sanitizeDownloadFilename,
+  buildClasmoReportDownloadName,
 } from '../../components/reports/ClasmoReportSheet';
+import { formatPatientTypeLabel, formatReportDateTime } from '../../utils/reportDemographics';
 import ReportFormatEditor from './ReportFormatEditor';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -35,6 +36,9 @@ const PLACEHOLDER_DEMOGRAPHICS = {
   barcode: '',
   sample_collected_at: '',
   reported_on: '',
+  patient_type: '',
+  affiliation: '',
+  pathologist_name: '',
 };
 
 export default function SampleReport() {
@@ -285,7 +289,13 @@ export default function SampleReport() {
 
   const isLive = Boolean(patientReport?.found);
   const demographics = isLive
-    ? (patientReport?.demographics || PLACEHOLDER_DEMOGRAPHICS)
+    ? {
+      ...(patientReport?.demographics || PLACEHOLDER_DEMOGRAPHICS),
+      patient_type: formatPatientTypeLabel(patientReport?.demographics?.patient_type || ''),
+      sample_collected_at: formatReportDateTime(patientReport?.demographics?.sample_collected_at || ''),
+      reported_on: formatReportDateTime(patientReport?.demographics?.reported_on || ''),
+      registration_date: formatReportDateTime(patientReport?.demographics?.registration_date || ''),
+    }
     : PLACEHOLDER_DEMOGRAPHICS;
   const title = patientReport?.test_name || selectedTest?.name || '';
 
@@ -293,15 +303,18 @@ export default function SampleReport() {
     setDownloading(true);
     setReportError('');
     try {
-      const label = demographics.lab_code || title || packageInfo?.name || 'sample-report';
-      const filename = `${sanitizeDownloadFilename(`Clasmo-Report-${label}`)}.html`;
+      const filename = buildClasmoReportDownloadName({
+        patientName: demographics.patient_name || '',
+        labCode: demographics.lab_code || '',
+        fallback: title || packageInfo?.name || 'sample-report',
+      });
       await downloadClasmoReport({ filename });
     } catch (err) {
       setReportError(err.message || 'Download failed.');
     } finally {
       setDownloading(false);
     }
-  }, [demographics.lab_code, title, packageInfo?.name]);
+  }, [demographics.lab_code, demographics.patient_name, title, packageInfo?.name]);
   const liveRows = (patientReport?.rows || []).map((row) => ({
     ...row,
     id: row.parameter_id,

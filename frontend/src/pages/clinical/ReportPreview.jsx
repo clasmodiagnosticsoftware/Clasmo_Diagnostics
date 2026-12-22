@@ -5,8 +5,9 @@ import Layout from '../../components/Layout';
 import ClasmoReportSheet, {
   downloadClasmoReport,
   printClasmoReport,
-  sanitizeDownloadFilename,
+  buildClasmoReportDownloadName,
 } from '../../components/reports/ClasmoReportSheet';
+import { buildReportDemographics } from '../../utils/reportDemographics';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { groupReportParameters, mergeReportValues } from '../../utils/reportDisplayValues';
@@ -99,28 +100,7 @@ export default function ReportPreview() {
   const autoDownload = searchParams.get('download') === '1';
   const autoPrintedRef = useRef(false);
 
-  const demographics = useMemo(() => {
-    if (!report) return {};
-    const details = report.patient_details || {};
-    const age = details.age_display
-      || (report.patient_age != null
-        ? `${report.patient_age} Y / ${(report.patient_gender || '').slice(0, 1).toUpperCase() || '—'}`
-        : '');
-    return {
-      patient_name: details.full_name || details.patient_name || report.patient_name || '',
-      age_gender: age,
-      age_years: details.age_years ?? report.patient_age ?? null,
-      gender: details.gender || report.patient_gender || '',
-      patient_gender: details.gender || report.patient_gender || '',
-      patient_age: details.age_years ?? report.patient_age ?? null,
-      doctor_name: details.doctor_name || '',
-      lab_code: details.lab_code || report.lab_code || '',
-      barcode: details.barcode || report.lab_code || '',
-      registration_date: details.registration_date || '',
-      reported_on: isVerified ? (details.reported_on || report.updated_at || '') : '',
-      sample_collected_at: details.collection_center || '',
-    };
-  }, [report, isVerified]);
+  const demographics = useMemo(() => buildReportDemographics(report), [report]);
 
   const handleVerify = async () => {
     if (!registrationId) return;
@@ -160,8 +140,11 @@ export default function ReportPreview() {
     setError('');
     setMessage('');
     try {
-      const lab = demographics.lab_code || report?.lab_code || 'report';
-      const filename = `${sanitizeDownloadFilename(`Clasmo-Report-${lab}`)}.html`;
+      const filename = buildClasmoReportDownloadName({
+        patientName: demographics.patient_name || report?.patient_name || '',
+        labCode: demographics.lab_code || report?.lab_code || '',
+        fallback: 'report',
+      });
       await downloadClasmoReport({ filename });
       setMessage('Report downloaded. Open the file and use Print → Save as PDF for a PDF copy.');
     } catch (err) {
@@ -169,7 +152,7 @@ export default function ReportPreview() {
     } finally {
       setDownloading(false);
     }
-  }, [demographics.lab_code, report?.lab_code]);
+  }, [demographics.lab_code, demographics.patient_name, report?.lab_code, report?.patient_name]);
 
   useEffect(() => {
     if (!autoDownload || autoPrintedRef.current || loading || !report) return;

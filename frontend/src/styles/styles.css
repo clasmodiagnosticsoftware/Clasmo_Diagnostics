@@ -8547,7 +8547,7 @@ input, select, textarea, button {
 
 .clasmo-report-field {
   display: grid;
-  grid-template-columns: 78px 1fr;
+  grid-template-columns: 82px 1fr;
   gap: 6px;
   align-items: baseline;
   font-size: 12px;
@@ -8891,6 +8891,39 @@ input, select, textarea, button {
   margin: 18px 0 8px;
   font-size: 13px;
   color: #333;
+}
+
+.clasmo-report-signoff {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 18px 12px 22px;
+}
+
+.clasmo-report-signoff-block {
+  min-width: 210px;
+  text-align: center;
+}
+
+.clasmo-report-signoff-line {
+  min-height: 36px;
+  border-bottom: 1px solid #000;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 36px;
+  color: #000;
+}
+
+.clasmo-report-signoff-name {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #000;
+}
+
+.clasmo-report-signoff-role {
+  font-size: 11px;
+  font-weight: 700;
+  color: #000;
 }
 
 .clasmo-report-loading {
@@ -9386,6 +9419,31 @@ input, select, textarea, button {
     text-align: center !important;
     margin: 3mm 0 2mm !important;
     font-size: 10px !important;
+    color: #000 !important;
+  }
+
+  body.printing-clasmo-report .clasmo-report-signoff {
+    display: flex !important;
+    justify-content: flex-end !important;
+    margin: 2mm 4mm 3mm 5mm !important;
+  }
+
+  body.printing-clasmo-report .clasmo-report-signoff-block {
+    min-width: 52mm !important;
+    text-align: center !important;
+  }
+
+  body.printing-clasmo-report .clasmo-report-signoff-line {
+    min-height: 10mm !important;
+    border-bottom: 1px solid #000 !important;
+    font-size: 12px !important;
+    font-style: italic !important;
+  }
+
+  body.printing-clasmo-report .clasmo-report-signoff-name,
+  body.printing-clasmo-report .clasmo-report-signoff-role {
+    font-size: 10px !important;
+    font-weight: 700 !important;
     color: #000 !important;
   }
 

@@ -67,6 +67,8 @@ def enriched_report_values(report, parameters, patient):
             'reference_range_male': parameter.reference_range_male,
             'reference_range_female': parameter.reference_range_female,
             'reference_range_child': parameter.reference_range_child,
+            'reference_range_adult': parameter.reference_range_adult,
+            'reference_range_newborn': parameter.reference_range_newborn,
             'reference_range_display': parameter.reference_range_display,
             'critical_low': parameter.critical_low,
             'critical_high': parameter.critical_high,
@@ -99,6 +101,7 @@ class TestParameterSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'test', 'test_name', 'sample_type', 'parameter_name', 'unit',
             'reference_range_male', 'reference_range_female', 'reference_range_child',
+            'reference_range_adult', 'reference_range_newborn',
             'reference_range_display',
             'critical_low', 'critical_high', 'sample_value', 'method', 'formula', 'analyzer_code', 'sort_order',
             'report_note', 'report_comments', 'clinical_significance', 'report_extra_sections',
@@ -118,6 +121,8 @@ class ReportValueSerializer(serializers.ModelSerializer):
     reference_range_male = serializers.CharField(source='parameter.reference_range_male', read_only=True)
     reference_range_female = serializers.CharField(source='parameter.reference_range_female', read_only=True)
     reference_range_child = serializers.CharField(source='parameter.reference_range_child', read_only=True)
+    reference_range_adult = serializers.CharField(source='parameter.reference_range_adult', read_only=True)
+    reference_range_newborn = serializers.CharField(source='parameter.reference_range_newborn', read_only=True)
     reference_range_display = serializers.CharField(source='parameter.reference_range_display', read_only=True)
     critical_low = serializers.DecimalField(
         source='parameter.critical_low', max_digits=12, decimal_places=4,
@@ -138,6 +143,7 @@ class ReportValueSerializer(serializers.ModelSerializer):
             'id', 'parameter', 'parameter_name', 'unit', 'method', 'sample_type',
             'test_id', 'test_name', 'value', 'locked', 'flag', 'source', 'reference_range',
             'reference_range_male', 'reference_range_female', 'reference_range_child',
+            'reference_range_adult', 'reference_range_newborn',
             'reference_range_display', 'critical_low', 'critical_high',
             'report_note', 'report_comments', 'clinical_significance', 'report_extra_sections',
         ]

@@ -335,9 +335,36 @@
 .report-format-rows-head,
 .report-format-rows-line {
   display: grid;
-  grid-template-columns: 52px 1.3fr 0.6fr 0.7fr 1.3fr 1fr 0.8fr auto;
+  grid-template-columns: 52px 1.3fr 0.6fr 0.7fr 1.3fr 0.8fr auto;
   gap: 8px;
   align-items: center;
+}
+
+.report-format-rows-line {
+  padding: 10px;
+  border: 1px solid #e3edf7;
+  border-radius: 8px;
+  background: #fbfdff;
+}
+
+.report-format-range-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.report-format-range-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334;
+}
+
+.report-format-range-field input {
+  font-weight: 400;
 }
 
 .report-format-order-col {
@@ -378,7 +405,8 @@
 @media (max-width: 900px) {
   .report-format-grid,
   .report-format-rows-head,
-  .report-format-rows-line {
+  .report-format-rows-line,
+  .report-format-range-grid {
     grid-template-columns: 1fr;
   }
   .report-format-rows-head {
