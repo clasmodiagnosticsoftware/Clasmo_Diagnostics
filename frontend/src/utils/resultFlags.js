@@ -1,5 +1,6 @@
 import {
   hasAgeBandedDisplay,
+  normalizeRangeVisibility,
   parseAgeBandedRanges,
   resolvePatientAgeBand,
   selectBandedReferenceRange,
@@ -26,26 +27,24 @@ function parseRange(rangeStr) {
   return single == null ? [null, null] : [single, single];
 }
 
-function adultRangeForGender(parameter, gender) {
-  const male = (parameter.reference_range_male || '').trim();
-  const female = (parameter.reference_range_female || '').trim();
-  const adult = (parameter.reference_range_adult || '').trim();
-  const parsedAdult = parseAgeBandedRanges(parameter.reference_range_display || '').adult || '';
-  if (gender === 'female') return female || adult || parsedAdult || male;
-  if (gender === 'male') return male || adult || parsedAdult || female;
-  return adult || parsedAdult || male || female;
+function visibleRange(parameter, key, field) {
+  const visibility = normalizeRangeVisibility(parameter.reference_range_visible);
+  const text = (parameter[field] || '').trim();
+  if (!visibility || visibility[key]) return text;
+  return '';
 }
 
 export function selectReferenceRange(parameter, report) {
   const details = report?.patient_details || report || {};
   const ageBand = resolvePatientAgeBand(report?.patient_details ? report : details);
   const gender = (report?.patient_gender ?? details.gender ?? details.patient_gender ?? '').toLowerCase();
-  const display = (parameter.reference_range_display || '').trim();
-  const newborn = (parameter.reference_range_newborn || '').trim();
-  const child = (parameter.reference_range_child || '').trim();
-  const adult = (parameter.reference_range_adult || '').trim();
-  const male = (parameter.reference_range_male || '').trim();
-  const female = (parameter.reference_range_female || '').trim();
+  const visibility = normalizeRangeVisibility(parameter.reference_range_visible);
+  const display = visibility ? '' : (parameter.reference_range_display || '').trim();
+  const newborn = visibleRange(parameter, 'newborn', 'reference_range_newborn');
+  const child = visibleRange(parameter, 'child', 'reference_range_child');
+  const adult = visibleRange(parameter, 'adult', 'reference_range_adult');
+  const male = visibleRange(parameter, 'male', 'reference_range_male');
+  const female = visibleRange(parameter, 'female', 'reference_range_female');
   const bands = parseAgeBandedRanges(display);
 
   if (ageBand === 'newborn') {
@@ -55,12 +54,15 @@ export function selectReferenceRange(parameter, report) {
     const selected = child || bands.child || adult || male || female || newborn;
     if (selected) return selected;
   } else if (ageBand === 'adult') {
-    const selected = adultRangeForGender(parameter, gender);
+    let selected = '';
+    if (gender === 'female') selected = female || adult || male;
+    else if (gender === 'male') selected = male || adult || female;
+    else selected = adult || male || female;
     if (selected) return selected;
   }
 
   const age = report?.patient_age ?? details.age_years ?? 0;
-  if (age > 0 && age < 18 && child) {
+  if (age >= 1 && age <= 12 && child) {
     return child;
   }
   if (gender === 'female' && female) {
@@ -119,6 +121,7 @@ export function resolveResultFlag(row, value, reportContext) {
     reference_range_child: row.reference_range_child,
     reference_range_adult: row.reference_range_adult,
     reference_range_newborn: row.reference_range_newborn,
+    reference_range_visible: row.reference_range_visible,
     reference_range_display: row.reference_range_display,
     critical_low: row.critical_low,
     critical_high: row.critical_high,

@@ -32,6 +32,19 @@ export function mergeReportValues(report, { preserveCalculated = true } = {}) {
   return calculated;
 }
 
+export function rowHasResult(row) {
+  return String(row?.result ?? row?.value ?? '').trim() !== '';
+}
+
+function keepRowsWithResults(groups) {
+  const next = {};
+  Object.entries(groups).forEach(([key, rows]) => {
+    const filled = (rows || []).filter(rowHasResult);
+    if (filled.length) next[key] = filled;
+  });
+  return next;
+}
+
 function legacyValueGroups(values) {
   const groups = {};
   (values || []).forEach((v) => {
@@ -39,7 +52,7 @@ function legacyValueGroups(values) {
     if (!groups[key]) groups[key] = [];
     groups[key].push(v);
   });
-  return groups;
+  return keepRowsWithResults(groups);
 }
 
 /**
@@ -83,6 +96,7 @@ export function groupReportParameters(report) {
       reference_range_child: p.reference_range_child,
       reference_range_adult: p.reference_range_adult,
       reference_range_newborn: p.reference_range_newborn,
+      reference_range_visible: p.reference_range_visible,
       reference_range_display: p.reference_range_display,
       critical_low: p.critical_low ?? existing?.critical_low,
       critical_high: p.critical_high ?? existing?.critical_high,
@@ -100,7 +114,7 @@ export function groupReportParameters(report) {
   Object.values(groups).forEach((rows) => {
     rows.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   });
-  return groups;
+  return keepRowsWithResults(groups);
 }
 
 export function buildSubmitValuesPayload(parameters, values) {

@@ -88,19 +88,6 @@ export default function SampleScanResultPanel({
         </p>
       )}
 
-      {result.linked_barcodes?.length > 1 && (
-        <div className="sample-scan-linked-list">
-          <h4>Other linked barcodes for this patient</h4>
-          <ul>
-            {result.linked_barcodes.map((item) => (
-              <li key={`${item.sample_type}-${item.barcode}`}>
-                <strong>{item.sample_type || 'General'}</strong>: {item.barcode}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
       {showActions && actions}
     </div>
   );

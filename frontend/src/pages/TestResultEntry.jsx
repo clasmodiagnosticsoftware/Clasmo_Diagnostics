@@ -291,9 +291,11 @@ export default function TestResultEntry() {
                     </td>
                   </tr>
                 ) : (
-                  visibleGroups.map(([testName, params]) => (
+                  visibleGroups.map(([testName, params]) => {
+                    const groupHasResult = params.some((param) => String(values[param.id] ?? '').trim() !== '');
+                    return (
                     <Fragment key={testName}>
-                      <tr className="tre-group-header">
+                      <tr className={`tre-group-header${groupHasResult ? '' : ' tre-row-empty'}`}>
                         <td colSpan={9}>
                           <div className="tre-group-bar no-print">
                             <strong>{testName}</strong>
@@ -318,8 +320,12 @@ export default function TestResultEntry() {
                         const value = values[param.id] ?? '';
                         const flag = calculateResultFlag(value, param, reportContext);
                         const refRange = selectReferenceRange(param, reportContext);
+                        const hasValue = String(value).trim() !== '';
                         return (
-                          <tr key={param.id} className={isAbnormalFlag(flag) ? 'tre-row-abnormal' : ''}>
+                          <tr
+                            key={param.id}
+                            className={`${isAbnormalFlag(flag) ? 'tre-row-abnormal' : ''}${hasValue ? '' : ' tre-row-empty'}`.trim()}
+                          >
                             <td>{param.parameter_name}</td>
                             <td>
                               <input
@@ -348,7 +354,7 @@ export default function TestResultEntry() {
                           </tr>
                         );
                       })}
-                      <tr className="tre-interpretation-row">
+                      <tr className={`tre-interpretation-row${groupHasResult ? '' : ' tre-row-empty'}`}>
                         <td colSpan={9}>
                           <label>Interpretation</label>
                           <textarea
@@ -363,7 +369,8 @@ export default function TestResultEntry() {
                         </td>
                       </tr>
                     </Fragment>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>

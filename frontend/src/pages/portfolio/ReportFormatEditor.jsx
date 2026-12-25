@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
-import { rangesFromParameter } from '../../utils/referenceRangeByAge';
+import { emptyRangeVisibility, rangesFromParameter } from '../../utils/referenceRangeByAge';
 
 const RANGE_FIELDS = [
-  ['reference_range_newborn', 'Baby'],
-  ['reference_range_child', 'Children'],
-  ['reference_range_male', 'Male'],
-  ['reference_range_female', 'Female'],
-  ['reference_range_adult', 'Adult'],
+  ['reference_range_newborn', 'newborn', 'Baby'],
+  ['reference_range_child', 'child', 'Children'],
+  ['reference_range_male', 'male', 'Male'],
+  ['reference_range_female', 'female', 'Female'],
+  ['reference_range_adult', 'adult', 'Adult'],
 ];
 
 function emptyRow() {
@@ -23,6 +23,7 @@ function emptyRow() {
     reference_range_male: '',
     reference_range_female: '',
     reference_range_adult: '',
+    reference_range_visible: emptyRangeVisibility(),
     sample_value: '',
   };
 }
@@ -154,6 +155,7 @@ export default function ReportFormatEditor({
           reference_range_male: row.reference_range_male,
           reference_range_female: row.reference_range_female,
           reference_range_adult: row.reference_range_adult,
+          reference_range_visible: row.reference_range_visible,
           sample_value: row.sample_value,
         })),
     };
@@ -261,12 +263,31 @@ export default function ReportFormatEditor({
               Remove
             </button>
             <div className="report-format-range-grid">
-              {RANGE_FIELDS.map(([field, label]) => (
+              {RANGE_FIELDS.map(([field, visibleKey, label]) => (
                 <label key={field} className="report-format-range-field">
-                  <span>{label}</span>
+                  <span className="report-format-range-tick">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(row.reference_range_visible?.[visibleKey])}
+                      onChange={(e) => updateRow(row.key, 'reference_range_visible', {
+                        ...(row.reference_range_visible || emptyRangeVisibility()),
+                        [visibleKey]: e.target.checked,
+                      })}
+                    />
+                    Show {label}
+                  </span>
                   <input
                     value={row[field]}
-                    onChange={(e) => updateRow(row.key, field, e.target.value)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      updateRow(row.key, field, value);
+                      if (value.trim()) {
+                        updateRow(row.key, 'reference_range_visible', {
+                          ...(row.reference_range_visible || emptyRangeVisibility()),
+                          [visibleKey]: true,
+                        });
+                      }
+                    }}
                     placeholder={`${label} range`}
                   />
                 </label>

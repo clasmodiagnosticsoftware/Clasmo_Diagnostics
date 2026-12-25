@@ -317,8 +317,8 @@ export function resolveReportCategory(demographics = {}) {
 
   const band = resolvePatientAgeBand(demographics);
   if (band === 'newborn') return 'newborn';
-  if (band === 'child' || (years != null && years > 0 && years < 18)) return 'child';
-  if (band === 'adult' || (years != null && years >= 18)) {
+  if (band === 'child' || (years != null && years >= 1 && years <= 12)) return 'child';
+  if (band === 'adult' || (years != null && years > 12)) {
     if (gender === 'female') return 'female';
     if (gender === 'male') return 'male';
     return 'adult';

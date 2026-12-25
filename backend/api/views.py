@@ -121,9 +121,9 @@ from .barcode_service import (
     normalize_barcode,
     resolve_patient_for_link,
     scan_sample_by_barcode,
-    mark_registration_sample_scanned,
     mark_sample_barcode_scanned,
     record_barcode_scan_log,
+    registration_reception_scanned,
 )
 
 logger = logging.getLogger(__name__)
@@ -4177,10 +4177,15 @@ class PatientSampleScanView(APIView):
                         registration=registration,
                     )
                     registration.refresh_from_db()
+                    if link:
+                        link.refresh_from_db()
+                        payload['linked_barcodes'] = [{
+                            'barcode': link.barcode,
+                            'sample_type': link.sample_type,
+                            'scanned': bool(link.sample_scanned_at),
+                        }]
                     payload['registration_status'] = registration.status
-                    payload['reception_scanned'] = registration.status != Registration.STATUS_REGISTERED or bool(
-                        link and link.sample_scanned_at
-                    )
+                    payload['reception_scanned'] = registration_reception_scanned(registration)
         return Response(payload)
 
 

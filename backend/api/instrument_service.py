@@ -443,6 +443,7 @@ def build_patient_report_by_barcode(barcode, *, test_filter='cbc', user=None):
             'reference_range_child': param.reference_range_child,
             'reference_range_adult': param.reference_range_adult,
             'reference_range_newborn': param.reference_range_newborn,
+            'reference_range_visible': param.reference_range_visible or {},
             'sort_order': param.sort_order,
         })
 

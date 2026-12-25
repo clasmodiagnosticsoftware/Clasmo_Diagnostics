@@ -63,7 +63,9 @@ function parseReportProgress(reportProgress) {
 }
 
 function isReceptionScanned(registration) {
-  if (registration?.reception_scanned === true) return true;
+  if (typeof registration?.reception_scanned === 'boolean') {
+    return registration.reception_scanned;
+  }
   const status = String(registration?.status || '').trim();
   return status !== '' && status !== 'Registered';
 }

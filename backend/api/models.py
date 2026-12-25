@@ -773,6 +773,11 @@ class TestParameter(models.Model):
     reference_range_child = models.CharField(max_length=200, blank=True)
     reference_range_adult = models.CharField(max_length=200, blank=True)
     reference_range_newborn = models.CharField(max_length=200, blank=True)
+    reference_range_visible = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Which ranges print on the report format: newborn, child, male, female, adult.',
+    )
     reference_range_display = models.TextField(
         blank=True,
         help_text='Full multi-line reference block for sample reports (BIOLOGICAL REFERENCE RANGE column).',

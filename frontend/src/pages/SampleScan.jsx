@@ -34,7 +34,7 @@ export default function SampleScan() {
     navigate(`/clinical/report-preview?id=${registrationId}`);
   }, [navigate]);
 
-  const runScan = useCallback(async (rawValue, { autoOpen = false } = {}) => {
+  const runScan = useCallback(async (rawValue) => {
     const cleaned = sanitizeBarcodeScannedValue(rawValue ?? barcode);
     if (!cleaned) {
       setError('Scan or enter the barcode from the blood tube.');
@@ -53,11 +53,6 @@ export default function SampleScan() {
       if (!data.found) {
         setNoDataBarcode(cleaned);
         setError('');
-        return;
-      }
-      // Technician workflow: scan opens report format with machine-reading placeholders.
-      if (autoOpen && canEnterResults(user) && data.registration_id) {
-        openMachineEntry(data.registration_id);
       }
     } catch (err) {
       setError(err.message || 'Scan failed. Try again.');
@@ -66,12 +61,12 @@ export default function SampleScan() {
       inputRef.current?.focus();
       inputRef.current?.select();
     }
-  }, [barcode, openMachineEntry, user]);
+  }, [barcode]);
 
   const handleScannerInput = (event) => {
     if (event.key !== 'Enter' && event.key !== 'Tab') return;
     event.preventDefault();
-    runScan(event.currentTarget.value, { autoOpen: true });
+    runScan(event.currentTarget.value);
   };
 
   return (
@@ -99,12 +94,12 @@ export default function SampleScan() {
             <QrScanButton
               label="Scan QR"
               title="Scan tube barcode with phone camera"
-              onScan={(value) => runScan(value, { autoOpen: true })}
+              onScan={(value) => runScan(value)}
             />
             <button
               type="button"
               className="sample-scan-submit"
-              onClick={() => runScan(barcode, { autoOpen: true })}
+              onClick={() => runScan(barcode)}
               disabled={loading}
             >
               {loading ? 'Loading…' : 'Look up'}

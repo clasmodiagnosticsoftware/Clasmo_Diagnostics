@@ -367,6 +367,16 @@
   font-weight: 400;
 }
 
+.report-format-range-tick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.report-format-range-tick input {
+  width: auto;
+}
+
 .report-format-order-col {
   text-align: center;
 }

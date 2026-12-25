@@ -29,7 +29,7 @@ export function resolvePatientAgeBand(source = {}) {
   const days = Number(details.age_days) || 0;
 
   if (years == null) return null;
-  if (years >= 18) return 'adult';
+  if (years > 12) return 'adult';
   if (years >= 1) return 'child';
   return 'newborn';
 }
@@ -94,18 +94,49 @@ export function selectBandedReferenceRange(parameter = {}, ageBand) {
   return '';
 }
 
+export const VISIBLE_RANGE_KEYS = ['newborn', 'child', 'male', 'female', 'adult'];
+
+const RANGE_LABELS = {
+  newborn: 'Baby',
+  child: 'Children',
+  male: 'Male',
+  female: 'Female',
+  adult: 'Adult',
+};
+
+const RANGE_FIELD_BY_KEY = {
+  newborn: 'reference_range_newborn',
+  child: 'reference_range_child',
+  male: 'reference_range_male',
+  female: 'reference_range_female',
+  adult: 'reference_range_adult',
+};
+
+export function normalizeRangeVisibility(raw) {
+  if (!raw || typeof raw !== 'object' || !Object.keys(raw).length) return null;
+  return VISIBLE_RANGE_KEYS.reduce((next, key) => {
+    next[key] = Boolean(raw[key]);
+    return next;
+  }, {});
+}
+
+export function emptyRangeVisibility() {
+  return VISIBLE_RANGE_KEYS.reduce((next, key) => {
+    next[key] = false;
+    return next;
+  }, {});
+}
+
 export function formatAllReferenceRanges(parameter = {}) {
-  const lines = [];
-  const add = (label, value) => {
-    const text = String(value || '').trim();
-    if (text) lines.push(`${label}: ${text}`);
-  };
-  add('Baby', parameter.reference_range_newborn);
-  add('Children', parameter.reference_range_child);
-  add('Male', parameter.reference_range_male);
-  add('Female', parameter.reference_range_female);
-  add('Adult', parameter.reference_range_adult);
-  return lines.join('\n');
+  const visibility = normalizeRangeVisibility(parameter.reference_range_visible);
+  const items = VISIBLE_RANGE_KEYS.map((key) => {
+    const text = String(parameter[RANGE_FIELD_BY_KEY[key]] || '').trim();
+    if (!text) return null;
+    if (visibility && !visibility[key]) return null;
+    return { label: RANGE_LABELS[key], value: text };
+  }).filter(Boolean);
+  if (items.length === 1) return items[0].value;
+  return items.map((item) => `${item.label}: ${item.value}`).join('\n');
 }
 
 export function rangesFromParameter(parameter = {}) {
@@ -122,11 +153,20 @@ export function rangesFromParameter(parameter = {}) {
       adult = display;
     }
   }
+  const savedVisible = normalizeRangeVisibility(parameter.reference_range_visible);
+  const reference_range_visible = savedVisible || {
+    newborn: Boolean(newborn),
+    child: Boolean(child),
+    male: Boolean(male),
+    female: Boolean(female),
+    adult: Boolean(adult),
+  };
   return {
     reference_range_newborn: newborn,
     reference_range_child: child,
     reference_range_male: male,
     reference_range_female: female,
     reference_range_adult: adult,
+    reference_range_visible,
   };
 }

@@ -101,6 +101,9 @@ class SampleBarcodeFilterTests(TestCase):
         self.assertEqual(serum_scan['gender_label'], 'Male')
         self.assertIn('age', serum_scan)
         self.assertEqual([item['name'] for item in serum_scan['tests']], ['17 OH Progesterone'])
+        self.assertEqual([item['barcode'] for item in serum_scan['linked_barcodes']], ['SERUM-001'])
+        self.assertEqual([item['barcode'] for item in urine_scan['linked_barcodes']], ['URINE-001'])
+        self.assertEqual([item['barcode'] for item in blood_scan['linked_barcodes']], ['EDTA-001'])
 
         self.assertEqual(urine_scan['sample_type'], 'Urine')
         self.assertEqual([item['name'] for item in urine_scan['tests']], ['24 hour urine catecholamines'])
@@ -177,6 +180,51 @@ class SampleBarcodeFilterTests(TestCase):
         link.refresh_from_db()
         self.registration.refresh_from_db()
         self.assertIsNotNone(link.sample_scanned_at)
+        self.assertEqual(self.registration.status, Registration.STATUS_COLLECTION)
+        self.assertTrue(registration_reception_scanned(self.registration))
+
+    def test_one_barcode_scan_does_not_mark_the_other_barcode(self):
+        link_sample_barcodes(
+            patient=self.patient,
+            registration=self.registration,
+            barcodes_data=[
+                {
+                    'sample_type': 'Serum',
+                    'barcode': 'SERUM-010',
+                    'confirm_barcode': 'SERUM-010',
+                    'test_ids': [self.serum_test.id],
+                },
+                {
+                    'sample_type': 'Urine',
+                    'barcode': 'URINE-010',
+                    'confirm_barcode': 'URINE-010',
+                    'test_ids': [self.urine_test.id],
+                },
+            ],
+            user=self.user,
+        )
+        serum = scan_sample_by_barcode('SERUM-010')
+        mark_sample_barcode_scanned(
+            PatientSampleBarcode.objects.get(barcode='SERUM-010'),
+            self.registration,
+        )
+        urine = PatientSampleBarcode.objects.get(barcode='URINE-010')
+        self.registration.refresh_from_db()
+
+        self.assertEqual([item['name'] for item in serum['tests']], ['17 OH Progesterone'])
+        self.assertEqual(serum['linked_barcodes'], [{
+            'barcode': 'SERUM-010',
+            'sample_type': 'Serum',
+            'scanned': False,
+        }])
+        self.assertIsNone(urine.sample_scanned_at)
+        self.assertEqual(self.registration.status, Registration.STATUS_REGISTERED)
+        self.assertFalse(registration_reception_scanned(self.registration))
+
+        mark_sample_barcode_scanned(urine, self.registration)
+        self.registration.refresh_from_db()
+        urine.refresh_from_db()
+        self.assertIsNotNone(urine.sample_scanned_at)
         self.assertEqual(self.registration.status, Registration.STATUS_COLLECTION)
         self.assertTrue(registration_reception_scanned(self.registration))
 

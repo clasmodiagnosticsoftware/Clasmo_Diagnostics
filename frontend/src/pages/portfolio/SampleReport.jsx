@@ -315,11 +315,13 @@ export default function SampleReport() {
       setDownloading(false);
     }
   }, [demographics.lab_code, demographics.patient_name, title, packageInfo?.name]);
-  const liveRows = (patientReport?.rows || []).map((row) => ({
-    ...row,
-    id: row.parameter_id,
-    result: row.result,
-  }));
+  const liveRows = (patientReport?.rows || [])
+    .map((row) => ({
+      ...row,
+      id: row.parameter_id,
+      result: row.result,
+    }))
+    .filter((row) => String(row.result ?? '').trim() !== '');
   const sampleRows = parameters.map((param) => ({
     ...param,
     result: (param.sample_value || '').trim(),

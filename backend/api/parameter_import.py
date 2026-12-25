@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 
 from .models import Test, TestParameter
+from .parameter_sync import sync_parameter_after_save
 
 TEMPLATE_HEADERS = [
     'test_code',
@@ -268,10 +269,13 @@ def import_parameters_from_rows(rows: list[dict], *, dry_run: bool = False) -> d
                     sibling.parameter_name = parameter_name
                     sibling.save()
                     obj.delete()
+                    sync_parameter_after_save(sibling, created=False)
                     updated += 1
                     continue
+                sync_parameter_after_save(obj, created=True)
                 created += 1
             else:
+                sync_parameter_after_save(obj, created=False)
                 updated += 1
 
     return {

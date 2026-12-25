@@ -20,18 +20,42 @@ def clip_reference_range(value):
     return str(value or '').strip()[:RANGE_FIELD_MAX]
 
 
-def compose_reference_range_display(newborn='', child='', male='', female='', adult=''):
+VISIBLE_RANGE_KEYS = ('newborn', 'child', 'male', 'female', 'adult')
+RANGE_FIELD_BY_KEY = {
+    'newborn': 'reference_range_newborn',
+    'child': 'reference_range_child',
+    'male': 'reference_range_male',
+    'female': 'reference_range_female',
+    'adult': 'reference_range_adult',
+}
+
+
+def normalize_reference_visibility(raw):
+    if not isinstance(raw, dict) or not raw:
+        return None
+    return {key: bool(raw.get(key)) for key in VISIBLE_RANGE_KEYS}
+
+
+def reference_range_visibility(parameter):
+    return normalize_reference_visibility(getattr(parameter, 'reference_range_visible', None))
+
+
+def compose_reference_range_display(newborn='', child='', male='', female='', adult='', visible=None):
+    rows = [
+        ('newborn', 'Baby', newborn),
+        ('child', 'Children', child),
+        ('male', 'Male', male),
+        ('female', 'Female', female),
+        ('adult', 'Adult', adult),
+    ]
     lines = []
-    if newborn:
-        lines.append(f'Baby: {newborn}')
-    if child:
-        lines.append(f'Children: {child}')
-    if male:
-        lines.append(f'Male: {male}')
-    if female:
-        lines.append(f'Female: {female}')
-    if adult:
-        lines.append(f'Adult: {adult}')
+    for key, label, value in rows:
+        text = str(value or '').strip()
+        if not text:
+            continue
+        if visible is not None and not visible.get(key):
+            continue
+        lines.append(f'{label}: {text}')
     return '\n'.join(lines)
 
 
@@ -144,7 +168,7 @@ def has_age_banded_display(display_text=''):
 
 def resolve_patient_age_band(patient):
     years = patient.age_years or 0
-    if years >= 18:
+    if years > 12:
         return 'adult'
     if years >= 1:
         return 'child'
@@ -172,9 +196,7 @@ def _select_banded_reference_range(parameter, age_band):
 
 def is_child_patient(patient):
     years = patient.age_years or 0
-    if years == 0:
-        return False
-    return years < 18
+    return 1 <= years <= 12
 
 
 def _adult_range_for_gender(parameter, gender):
@@ -190,15 +212,23 @@ def _adult_range_for_gender(parameter, gender):
     return adult or parsed_adult or male or female
 
 
+def _visible_range_text(parameter, key, visibility):
+    text = _range_text(parameter, RANGE_FIELD_BY_KEY[key])
+    if visibility is None or visibility.get(key):
+        return text
+    return ''
+
+
 def select_reference_range(parameter, patient):
     age_band = resolve_patient_age_band(patient)
     gender = (getattr(patient, 'gender', None) or '').strip().lower()
-    newborn = _range_text(parameter, 'reference_range_newborn')
-    child = _range_text(parameter, 'reference_range_child')
-    adult = _range_text(parameter, 'reference_range_adult')
-    male = _range_text(parameter, 'reference_range_male')
-    female = _range_text(parameter, 'reference_range_female')
-    display = _range_text(parameter, 'reference_range_display')
+    visibility = reference_range_visibility(parameter)
+    newborn = _visible_range_text(parameter, 'newborn', visibility)
+    child = _visible_range_text(parameter, 'child', visibility)
+    adult = _visible_range_text(parameter, 'adult', visibility)
+    male = _visible_range_text(parameter, 'male', visibility)
+    female = _visible_range_text(parameter, 'female', visibility)
+    display = '' if visibility is not None else _range_text(parameter, 'reference_range_display')
     banded = parse_age_banded_ranges(display)
 
     if age_band == 'newborn':
@@ -210,7 +240,12 @@ def select_reference_range(parameter, patient):
         if selected:
             return selected
     elif age_band == 'adult':
-        selected = _adult_range_for_gender(parameter, gender)
+        if gender == 'female':
+            selected = female or adult or male
+        elif gender == 'male':
+            selected = male or adult or female
+        else:
+            selected = adult or male or female
         if selected:
             return selected
 

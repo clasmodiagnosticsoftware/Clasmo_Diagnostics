@@ -27,7 +27,9 @@ class ReferenceRangeByAgeTests(TestCase):
 
     def test_age_bands(self):
         self.assertEqual(resolve_patient_age_band(SimpleNamespace(age_years=0)), 'newborn')
-        self.assertEqual(resolve_patient_age_band(SimpleNamespace(age_years=10)), 'child')
+        self.assertEqual(resolve_patient_age_band(SimpleNamespace(age_years=1)), 'child')
+        self.assertEqual(resolve_patient_age_band(SimpleNamespace(age_years=12)), 'child')
+        self.assertEqual(resolve_patient_age_band(SimpleNamespace(age_years=13)), 'adult')
         self.assertEqual(resolve_patient_age_band(SimpleNamespace(age_years=45)), 'adult')
 
     def test_select_range_for_patient(self):
@@ -82,6 +84,18 @@ class ReferenceRangeByAgeTests(TestCase):
             '11-14',
         )
         self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=12, gender='female')),
+            '11-14',
+        )
+        self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=13, gender='male')),
+            '13-17',
+        )
+        self.assertEqual(
+            select_reference_range(param, SimpleNamespace(age_years=13, gender='female')),
+            '12-15',
+        )
+        self.assertEqual(
             select_reference_range(param, SimpleNamespace(age_years=40, gender='male')),
             '13-17',
         )
@@ -107,3 +121,20 @@ class ReferenceRangeByAgeTests(TestCase):
             select_reference_range(param, SimpleNamespace(age_years=32, gender='female')),
             '70-110',
         )
+
+    def test_ticked_range_is_the_only_range_used(self):
+        param = SimpleNamespace(
+            reference_range_display='Baby: 14-20\nChildren: 11-14\nMale: 13-17',
+            reference_range_male='13-17',
+            reference_range_female='12-15',
+            reference_range_child='11-14',
+            reference_range_adult='12-16',
+            reference_range_newborn='14-20',
+            reference_range_visible={'newborn': False, 'child': True, 'male': False, 'female': False, 'adult': False},
+            critical_low=None,
+            critical_high=None,
+        )
+        adult = SimpleNamespace(age_years=40, gender='male')
+        self.assertEqual(select_reference_range(param, adult), '11-14')
+        self.assertEqual(calculate_flag('10', param, adult), ReportValue.FLAG_LOW)
+        self.assertEqual(calculate_flag('12', param, adult), ReportValue.FLAG_NORMAL)

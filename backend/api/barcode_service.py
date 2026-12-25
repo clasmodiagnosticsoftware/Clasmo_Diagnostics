@@ -394,10 +394,10 @@ def build_sample_scan_payload(link):
     all_registration_tests = list(registration.tests.select_related('test__category').all())
     linked_barcodes = [
         {
-            'barcode': item.barcode,
-            'sample_type': item.sample_type,
+            'barcode': link.barcode,
+            'sample_type': link.sample_type,
+            'scanned': bool(link.sample_scanned_at),
         }
-        for item in registration.linked_barcodes.filter(is_active=True).order_by('sample_type', 'barcode')
     ]
 
     regn_dt = registration.created_at or registration.registration_date
@@ -464,7 +464,10 @@ def mark_registration_sample_scanned(registration):
 
 
 def mark_sample_barcode_scanned(link, registration=None):
-    """Record reception scan on the barcode link and advance registration workflow."""
+    """Record reception scan on this barcode only.
+
+    The booking moves to Collection after every required barcode has been scanned.
+    """
     changed = False
     if link and link.is_active and not link.sample_scanned_at:
         link.sample_scanned_at = timezone.now()
@@ -472,27 +475,19 @@ def mark_sample_barcode_scanned(link, registration=None):
         changed = True
 
     reg = registration or (link.registration if link else None)
-    if reg and mark_registration_sample_scanned(reg):
+    if reg and registration_reception_scanned(reg) and mark_registration_sample_scanned(reg):
         changed = True
     return changed
 
 
 def registration_reception_scanned(registration):
-    """True when reception has scanned at least one linked barcode for this booking."""
+    """True when every barcode on the booking has been scanned."""
     if not registration:
         return False
-    if registration.status != Registration.STATUS_REGISTERED:
-        return True
-    cached = getattr(registration, '_prefetched_objects_cache', {}).get('linked_barcodes')
-    if cached is not None:
-        return any(
-            item.is_active and item.sample_scanned_at and item.barcode
-            for item in cached
-        )
-    return registration.linked_barcodes.filter(
-        is_active=True,
-        sample_scanned_at__isnull=False,
-    ).exists()
+    links = list(registration.linked_barcodes.filter(is_active=True).exclude(barcode=''))
+    if links:
+        return all(item.sample_scanned_at for item in links)
+    return registration.status != Registration.STATUS_REGISTERED
 
 
 def record_barcode_scan_log(*, user, barcode, link=None, registration=None):

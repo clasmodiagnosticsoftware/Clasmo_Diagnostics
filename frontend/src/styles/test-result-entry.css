@@ -262,4 +262,8 @@
   .tre-table {
     min-width: 0;
   }
+
+  .tre-row-empty {
+    display: none !important;
+  }
 }

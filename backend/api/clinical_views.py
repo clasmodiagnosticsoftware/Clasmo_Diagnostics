@@ -23,6 +23,7 @@ from .clinical_utils import (
     clip_reference_range,
     compose_reference_range_display,
     is_detailed_reference_block,
+    normalize_reference_visibility,
     patient_details_payload,
 )
 from .franchise_scope import scope_registrations_for_user
@@ -34,6 +35,7 @@ from .parameter_import import (
     import_parameters_from_csv_text,
     sample_report_coverage,
 )
+from .parameter_sync import sync_parameter_after_save
 from .wallet_service import WalletError, assert_can_release_report
 
 
@@ -583,13 +585,16 @@ def _save_report_format(test, data):
             param = TestParameter.objects.filter(test=test, parameter_name=pname).first()
 
         existing_display = (param.reference_range_display if param else '') or ''
-        composed = compose_reference_range_display(newborn, child, male, female, adult)
-        if is_detailed_reference_block(existing_display):
+        visible = normalize_reference_visibility(row.get('reference_range_visible'))
+        composed = compose_reference_range_display(
+            newborn, child, male, female, adult, visible=visible,
+        )
+        if is_detailed_reference_block(existing_display) and visible is None:
             display = existing_display
         elif composed:
             display = composed
         else:
-            display = legacy_ref
+            display = '' if visible is not None else legacy_ref
 
         payload = {
             'parameter_name': pname[:200],
@@ -600,6 +605,7 @@ def _save_report_format(test, data):
             'reference_range_child': child,
             'reference_range_adult': adult,
             'reference_range_newborn': newborn,
+            'reference_range_visible': visible or {},
             'reference_range_display': display,
             'sample_value': row.get('sample_value') or '',
             'formula': (row.get('formula') or '').strip(),
@@ -610,8 +616,10 @@ def _save_report_format(test, data):
             for key, value in payload.items():
                 setattr(param, key, value)
             param.save()
+            sync_parameter_after_save(param, created=False)
         else:
             param = TestParameter.objects.create(test=test, **payload)
+            sync_parameter_after_save(param, created=True)
         kept_ids.append(param.id)
 
     stale = TestParameter.objects.filter(test=test).exclude(id__in=kept_ids)
