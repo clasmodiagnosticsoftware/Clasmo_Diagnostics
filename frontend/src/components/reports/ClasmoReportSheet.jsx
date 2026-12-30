@@ -8,6 +8,13 @@ import {
   selectReferenceRange,
 } from '../../utils/resultFlags';
 import { formatAllReferenceRanges } from '../../utils/referenceRangeByAge';
+import {
+  POSITIVE_NEGATIVE_OPTIONS,
+  isPositiveNegativeResult,
+  isPositiveNegativeTestName,
+  positiveNegativeChoice,
+} from '../../utils/qualitativeResults';
+import { handleResultFieldEnter } from '../../utils/resultFieldNavigation';
 
 export const CLASMO_LETTERHEAD = {
   phones: ['+91 9272173712', '+91 8446844726'],
@@ -662,12 +669,33 @@ function resultDisplay(row, editable, values, onValueChange, {
     const fieldId = row.id ?? row.parameter_id;
     const currentValue = values[fieldId] ?? '';
     const flag = resolveResultFlag(row, currentValue, reportContext);
+    if (isPositiveNegativeResult(row)) {
+      const choice = positiveNegativeChoice(currentValue);
+      return (
+        <select
+          className={`clasmo-report-result-input clasmo-report-result-select ${abnormalResultClass(flag)}`.trim()}
+          value={choice}
+          onChange={(e) => onValueChange?.(fieldId, e.target.value)}
+          onKeyDown={handleResultFieldEnter}
+          aria-label={`Result for ${row.parameter_name}`}
+        >
+          <option value="">Select</option>
+          {POSITIVE_NEGATIVE_OPTIONS.map((option) => (
+            <option key={option} value={option}>{option}</option>
+          ))}
+          {currentValue && !POSITIVE_NEGATIVE_OPTIONS.includes(choice) ? (
+            <option value={currentValue}>{currentValue}</option>
+          ) : null}
+        </select>
+      );
+    }
     return (
       <input
         type="text"
         className={`clasmo-report-result-input ${abnormalResultClass(flag)}`.trim()}
         value={currentValue}
         onChange={(e) => onValueChange?.(fieldId, e.target.value)}
+        onKeyDown={handleResultFieldEnter}
         readOnly={Boolean(row.calculated)}
         aria-label={`Result for ${row.parameter_name}`}
       />
@@ -912,13 +940,22 @@ export default function ClasmoReportSheet({
         : row
     ));
 
-  const referenceDetailText = detailedReferenceBlockText(sheetRows, reportExtraSections);
+  const hidePositiveNegativeRanges = isPositiveNegativeTestName(displayTitle)
+    || (sheetRows.length > 0 && sheetRows.every((row) => isPositiveNegativeResult({
+      ...row,
+      test_name: row.test_name || displayTitle,
+    })));
+  const referenceDetailText = hidePositiveNegativeRanges
+    ? ''
+    : detailedReferenceBlockText(sheetRows, reportExtraSections);
   const referenceExtraPlain = (() => {
+    if (hidePositiveNegativeRanges) return '';
     const extra = referenceRangeExtraText(reportExtraSections);
     if (!extra || extra === referenceDetailText) return '';
     if (referenceDetailText) return '';
     return extra;
   })();
+  const showPositiveNegativeReferenceColumn = showReferenceColumn && !hidePositiveNegativeRanges;
 
   const isPanelTable = !isOh && usePanelTableLayout(displayTitle, reportExtraSections);
   const isQualitativeTable = !isOh && useQualitativeLetterheadTable(
@@ -1103,13 +1140,13 @@ export default function ClasmoReportSheet({
         ) : null}
 
         {!loading && sheetRows.length > 0 && !isNarrative && !isQualitativeTable ? (
-          <table className={`clasmo-report-table${showReferenceColumn ? ' clasmo-report-table--with-ref' : ''}`}>
+          <table className={`clasmo-report-table${showPositiveNegativeReferenceColumn ? ' clasmo-report-table--with-ref' : ''}`}>
             <thead>
               <tr>
                 <th>TEST DESCRIPTION</th>
                 <th>RESULT</th>
                 <th>UNITS</th>
-                {showReferenceColumn && <th>BIO. REF. RANGES</th>}
+                {showPositiveNegativeReferenceColumn && <th>BIO. REF. RANGES</th>}
               </tr>
             </thead>
             <tbody>
@@ -1128,7 +1165,7 @@ export default function ClasmoReportSheet({
                       })}
                     </td>
                     <td>{row.unit || ''}</td>
-                    {showReferenceColumn && (
+                    {showPositiveNegativeReferenceColumn && (
                       <td>
                         <ReferenceRangeCell param={row} demographics={demographics} />
                       </td>
@@ -1143,7 +1180,7 @@ export default function ClasmoReportSheet({
         {isOh ? <OhReferenceTables /> : null}
         {!isOh && isThyroidProfile3Report ? <ThyroidProfile3ReferenceTables /> : null}
         {!isOh && !isThyroidProfile3Report && (
-          !isQualitativeTable && !showReferenceColumn && (
+          !isQualitativeTable && !showReferenceColumn && !hidePositiveNegativeRanges && (
             <ReferenceRangeTables
               rows={sheetRows}
               rangeHeading={rangeHeading}

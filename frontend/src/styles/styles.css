@@ -8954,6 +8954,11 @@ input, select, textarea, button {
   background: #f5f9ff;
 }
 
+.clasmo-report-result-select {
+  appearance: auto;
+  cursor: pointer;
+}
+
 .clasmo-report-dual-ref {
   width: calc(100% - 40px);
   margin: 4px 18px 16px 22px;

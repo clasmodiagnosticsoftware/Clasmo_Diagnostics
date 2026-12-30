@@ -5,6 +5,7 @@ import Layout from '../../components/Layout';
 import { api } from '../../services/api';
 import { getReportSectionPaths } from '../../utils/reportSection';
 import { applyCalculatedParameterValues, isCalculatedParameter } from '../../utils/calculatedParameters';
+import { handleResultFieldEnter } from '../../utils/resultFieldNavigation';
 import { buildSubmitValuesPayload, mergeReportValues } from '../../utils/reportDisplayValues';
 import { buildReportContext, calculateResultFlag, isAbnormalFlag, selectReferenceRange } from '../../utils/resultFlags';
 
@@ -339,6 +340,7 @@ export default function TechnicianManualEntry() {
                               disabled={verified || saving || Boolean(locked[parameter.id])}
                               readOnly={isCalculatedParameter(parameter)}
                               aria-label={`Result for ${parameter.parameter_name}`}
+                              onKeyDown={handleResultFieldEnter}
                               onChange={(event) => {
                                 const nextValue = event.target.value;
                                 const parameterId = parameter.id;

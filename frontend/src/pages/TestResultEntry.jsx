@@ -14,6 +14,12 @@ import {
   selectReferenceRange,
 } from '../utils/resultFlags';
 import { printBillReceipt } from '../utils/printBillReceipt';
+import {
+  POSITIVE_NEGATIVE_OPTIONS,
+  isPositiveNegativeResult,
+  positiveNegativeChoice,
+} from '../utils/qualitativeResults';
+import { handleResultFieldEnter } from '../utils/resultFieldNavigation';
 import '../styles/test-result-entry.css';
 
 const DEFAULT_INTERPRETATION = {
@@ -328,17 +334,42 @@ export default function TestResultEntry() {
                           >
                             <td>{param.parameter_name}</td>
                             <td>
-                              <input
-                                type="text"
-                                className="tre-value-input"
-                                disabled={isVerified}
-                                readOnly={isCalculatedParameter(param)}
-                                value={value}
-                                onChange={(e) => setValues((prev) => applyCalculatedParameterValues(
-                                  report?.parameters || [],
-                                  { ...prev, [param.id]: e.target.value },
-                                ))}
-                              />
+                              {isPositiveNegativeResult(param) ? (
+                                <>
+                                  <select
+                                    className="tre-value-input tre-value-select no-print"
+                                    disabled={isVerified}
+                                    value={positiveNegativeChoice(value)}
+                                    onChange={(e) => setValues((prev) => ({
+                                      ...prev,
+                                      [param.id]: e.target.value,
+                                    }))}
+                                    onKeyDown={handleResultFieldEnter}
+                                  >
+                                    <option value="">Select</option>
+                                    {POSITIVE_NEGATIVE_OPTIONS.map((option) => (
+                                      <option key={option} value={option}>{option}</option>
+                                    ))}
+                                    {value && !POSITIVE_NEGATIVE_OPTIONS.includes(positiveNegativeChoice(value)) ? (
+                                      <option value={value}>{value}</option>
+                                    ) : null}
+                                  </select>
+                                  <span className="print-only">{positiveNegativeChoice(value) || '—'}</span>
+                                </>
+                              ) : (
+                                <input
+                                  type="text"
+                                  className="tre-value-input"
+                                  disabled={isVerified}
+                                  readOnly={isCalculatedParameter(param)}
+                                  value={value}
+                                  onChange={(e) => setValues((prev) => applyCalculatedParameterValues(
+                                    report?.parameters || [],
+                                    { ...prev, [param.id]: e.target.value },
+                                  ))}
+                                  onKeyDown={handleResultFieldEnter}
+                                />
+                              )}
                             </td>
                             <td>{param.unit || '—'}</td>
                             <td>{refRange || '—'}</td>

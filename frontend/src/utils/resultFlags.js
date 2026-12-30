@@ -5,6 +5,7 @@ import {
   resolvePatientAgeBand,
   selectBandedReferenceRange,
 } from './referenceRangeByAge';
+import { isPositiveNegativeResult } from './qualitativeResults';
 
 function parseNumeric(value) {
   if (value == null || value === '') return null;
@@ -35,6 +36,7 @@ function visibleRange(parameter, key, field) {
 }
 
 export function selectReferenceRange(parameter, report) {
+  if (isPositiveNegativeResult(parameter)) return '';
   const details = report?.patient_details || report || {};
   const ageBand = resolvePatientAgeBand(report?.patient_details ? report : details);
   const gender = (report?.patient_gender ?? details.gender ?? details.patient_gender ?? '').toLowerCase();

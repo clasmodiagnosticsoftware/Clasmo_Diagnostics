@@ -220,6 +220,10 @@ def _visible_range_text(parameter, key, visibility):
 
 
 def select_reference_range(parameter, patient):
+    from .qualitative_results import parameter_is_positive_negative
+
+    if parameter_is_positive_negative(parameter):
+        return ''
     age_band = resolve_patient_age_band(patient)
     gender = (getattr(patient, 'gender', None) or '').strip().lower()
     visibility = reference_range_visibility(parameter)

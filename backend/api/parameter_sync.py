@@ -3,6 +3,7 @@
 from django.utils import timezone
 
 from .models import TestParameter
+from .qualitative_results import parameter_is_positive_negative
 
 SHARED_PARAMETER_FIELDS = (
     'unit',
@@ -23,7 +24,14 @@ def matching_parameters(parameter):
     name = (getattr(parameter, 'parameter_name', None) or '').strip()
     if not name or not getattr(parameter, 'pk', None):
         return TestParameter.objects.none()
-    return TestParameter.objects.filter(parameter_name__iexact=name).exclude(pk=parameter.pk)
+    source_qualitative = parameter_is_positive_negative(parameter)
+    matches = TestParameter.objects.filter(parameter_name__iexact=name).exclude(pk=parameter.pk).select_related('test')
+    same_kind_ids = [
+        row.id
+        for row in matches
+        if parameter_is_positive_negative(row) == source_qualitative
+    ]
+    return TestParameter.objects.filter(pk__in=same_kind_ids)
 
 
 def parameter_definition_is_blank(parameter):
