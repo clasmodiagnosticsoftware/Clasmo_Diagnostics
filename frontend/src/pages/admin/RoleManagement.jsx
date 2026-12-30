@@ -5,26 +5,9 @@ import Layout from '../../components/Layout';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { ROLE_LABELS, ROLE_OPTIONS, ROLES, getSignupRoleOptionsForUser } from '../../utils/roles';
-import { PRICE_ALWAYS_VISIBLE_ROLES, ROLE_PERMISSION_SCHEMA } from '../../utils/rolePermissions';
+import { FEATURE_GROUPS, PRICE_ALWAYS_VISIBLE_ROLES } from '../../utils/rolePermissions';
 
-const MODULE_PERMISSIONS = ROLE_PERMISSION_SCHEMA.filter(
-  (item) => item.key !== 'show_price' && item.key !== 'show_mrp',
-);
-
-const LAB_ROLE_CODES = [
-  ROLES.ADMIN,
-  ROLES.HR,
-  ROLES.PATHOLOGIST,
-  ROLES.TECHNICIAN,
-  ROLES.RECEPTIONIST,
-  ROLES.USER,
-];
-
-const FRANCHISE_ROLE_CODES = [
-  ROLES.SUPER_FRANCHISEE,
-  ROLES.FRANCHISEE,
-  ROLES.SUB_FRANCHISE,
-];
+const HIDDEN_LOGIN_FEATURES = new Set(['manage_roles', 'my_business']);
 
 function roleBadgeClass(role) {
   switch (role) {
@@ -39,337 +22,240 @@ function roleBadgeClass(role) {
   }
 }
 
-function displayRoleName(role) {
-  return ROLE_LABELS[role.code] || role.name;
-}
-
-function sortRolesByOrder(list, order) {
-  const rank = new Map(order.map((code, index) => [code, index]));
-  return [...list].sort((a, b) => {
-    const ai = rank.has(a.code) ? rank.get(a.code) : 999;
-    const bi = rank.has(b.code) ? rank.get(b.code) : 999;
-    if (ai !== bi) return ai - bi;
-    return (a.name || '').localeCompare(b.name || '');
-  });
+function emptyPermissions() {
+  return Object.fromEntries(
+    FEATURE_GROUPS.flatMap((group) => group.features.map((feature) => [feature.key, false])),
+  );
 }
 
 export default function RoleManagement() {
-  const { user, isAdmin, isSuperAdmin } = useAuth();
-  const [roles, setRoles] = useState([]);
+  const { user, refreshUser } = useAuth();
   const [zones, setZones] = useState([]);
   const [users, setUsers] = useState([]);
-  const [selectedRoleCode, setSelectedRoleCode] = useState('');
-  const [roleDraft, setRoleDraft] = useState({ name: '', description: '', permissions: {} });
-  const [draftRoles, setDraftRoles] = useState({});
-  const [passwordDrafts, setPasswordDrafts] = useState({});
-  const [showPasswords, setShowPasswords] = useState({});
-  const [savingPasswordId, setSavingPasswordId] = useState(null);
+  const [selectedZoneId, setSelectedZoneId] = useState('');
+  const [selectedRole, setSelectedRole] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState(null);
+  const [loginSearch, setLoginSearch] = useState('');
+  const [permissionDraft, setPermissionDraft] = useState(emptyPermissions);
+  const [passwordDraft, setPasswordDraft] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [assignRole, setAssignRole] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadingUsers, setLoadingUsers] = useState(false);
-  const [usersLoaded, setUsersLoaded] = useState(false);
-  const [filterZoneId, setFilterZoneId] = useState('');
-  const [filterRole, setFilterRole] = useState('');
-  const [filterSearch, setFilterSearch] = useState('');
+  const [savingPermissions, setSavingPermissions] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
   const [savingRole, setSavingRole] = useState(false);
-  const [savingUserId, setSavingUserId] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const canViewPasswords = Boolean(isAdmin);
   const assignableRoles = useMemo(
-    () => getSignupRoleOptionsForUser(user).length
-      ? getSignupRoleOptionsForUser(user)
-      : ROLE_OPTIONS.filter((option) => option.value !== ROLES.SUPER_ADMIN),
+    () => getSignupRoleOptionsForUser(user).filter((option) => option.value !== ROLES.SUPER_ADMIN),
     [user],
   );
 
-  const visibleRoles = useMemo(() => {
-    // Super Admin is never managed from this list.
-    let list = roles.filter((role) => role.code !== ROLES.SUPER_ADMIN);
-    if (!isSuperAdmin) {
-      // Admin login: hide Admin role card (and its user count).
-      list = list.filter((role) => role.code !== ROLES.ADMIN);
-    }
-    return list;
-  }, [roles, isSuperAdmin]);
-
-  const labRoles = useMemo(
-    () => sortRolesByOrder(
-      visibleRoles.filter((role) => LAB_ROLE_CODES.includes(role.code)),
-      LAB_ROLE_CODES,
-    ),
-    [visibleRoles],
-  );
-
-  const franchiseRoles = useMemo(
-    () => sortRolesByOrder(
-      visibleRoles.filter((role) => FRANCHISE_ROLE_CODES.includes(role.code)),
-      FRANCHISE_ROLE_CODES,
-    ),
-    [visibleRoles],
-  );
-
-  const otherRoles = useMemo(
-    () => visibleRoles.filter(
-      (role) => !LAB_ROLE_CODES.includes(role.code) && !FRANCHISE_ROLE_CODES.includes(role.code),
-    ),
-    [visibleRoles],
+  const roleChoices = useMemo(
+    () => ROLE_OPTIONS.filter((option) => option.value !== ROLES.SUPER_ADMIN),
+    [],
   );
 
   const visibleUsers = useMemo(() => {
-    let list = users;
-    if (!isSuperAdmin) {
-      list = list.filter((row) => row.role !== ROLES.ADMIN && row.role !== ROLES.SUPER_ADMIN);
-    }
-    const q = filterSearch.trim().toLowerCase();
+    const q = loginSearch.trim().toLowerCase();
+    const list = users.filter((row) => row.role !== ROLES.SUPER_ADMIN);
     if (!q) return list;
     return list.filter((row) => {
-      const hay = [
-        row.username,
-        row.display_name,
-        row.mobile,
-        row.email,
-        ROLE_LABELS[row.role],
-        row.zone_name,
-      ].join(' ').toLowerCase();
+      const hay = [row.username, row.display_name, row.mobile, row.email].join(' ').toLowerCase();
       return hay.includes(q);
     });
-  }, [users, isSuperAdmin, filterSearch]);
+  }, [users, loginSearch]);
 
-  const selectedRole = useMemo(
-    () => visibleRoles.find((role) => role.code === selectedRoleCode) || null,
-    [visibleRoles, selectedRoleCode],
+  const selectedUser = useMemo(
+    () => users.find((row) => row.id === selectedUserId) || null,
+    [users, selectedUserId],
   );
 
-  const roleHasChanges = selectedRole && (
-    roleDraft.name !== selectedRole.name
-    || roleDraft.description !== (selectedRole.description || '')
-    || ROLE_PERMISSION_SCHEMA.some(
-      (item) => Boolean(roleDraft.permissions?.[item.key]) !== Boolean(selectedRole.permissions?.[item.key]),
-    )
-  );
+  const permissionHasChanges = selectedUser && FEATURE_GROUPS.some((group) => (
+    group.features.some((feature) => (
+      !HIDDEN_LOGIN_FEATURES.has(feature.key)
+      && Boolean(permissionDraft[feature.key]) !== Boolean(selectedUser.permissions?.[feature.key])
+    ))
+  ));
 
-  const loadData = useCallback(async () => {
+  const loadZones = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [roleData, zoneData] = await Promise.all([api.getRoles(), api.getZones()]);
-      setRoles(roleData);
-      const zoneList = Array.isArray(zoneData) ? zoneData : [];
-      setZones(zoneList);
-      if (!isSuperAdmin && zoneList.length === 1 && !filterZoneId) {
-        setFilterZoneId(String(zoneList[0].id));
-      }
-      let filteredRoles = roleData.filter((role) => role.code !== ROLES.SUPER_ADMIN);
-      if (!isSuperAdmin) {
-        filteredRoles = filteredRoles.filter((role) => role.code !== ROLES.ADMIN);
-      }
-      if (!selectedRoleCode && filteredRoles.length) {
-        setSelectedRoleCode(filteredRoles[0].code);
-        setRoleDraft({
-          name: filteredRoles[0].name,
-          description: filteredRoles[0].description || '',
-          permissions: { ...filteredRoles[0].permissions },
-        });
-      } else if (
-        (selectedRoleCode === ROLES.SUPER_ADMIN
-          || (selectedRoleCode === ROLES.ADMIN && !isSuperAdmin))
-        && filteredRoles.length
-      ) {
-        setSelectedRoleCode(filteredRoles[0].code);
-      }
+      const zoneData = await api.getZones();
+      setZones(Array.isArray(zoneData) ? zoneData : []);
     } catch (err) {
-      setError(err.message || 'Unable to load role management data.');
+      setError(err.message || 'Unable to load zones.');
     } finally {
       setLoading(false);
     }
-  }, [selectedRoleCode, isSuperAdmin, filterZoneId]);
+  }, []);
 
-  const loadUsers = useCallback(async () => {
-    if (!filterZoneId && isSuperAdmin) {
-      setError('Select a zone first, then apply the filter.');
-      return;
-    }
-    if (!filterZoneId && !isSuperAdmin) {
-      setError('Select a zone first, then apply the filter.');
+  const loadUsers = useCallback(async (zoneId, role) => {
+    if (!zoneId || !role) {
+      setUsers([]);
+      setSelectedUserId(null);
       return;
     }
     setLoadingUsers(true);
     setError('');
-    setSuccess('');
     try {
-      const params = { is_active: true };
-      if (filterZoneId) params.zone_id = filterZoneId;
-      if (filterRole) params.role = filterRole;
-      const userData = await api.getUsers(params);
-      const list = Array.isArray(userData) ? userData : [];
+      const userData = await api.getUsers({
+        zone_id: zoneId,
+        role,
+        is_active: true,
+      });
+      const list = (Array.isArray(userData) ? userData : []).filter((row) => row.role !== ROLES.SUPER_ADMIN);
       setUsers(list);
-      setDraftRoles(Object.fromEntries(list.map((row) => [row.id, row.role])));
-      setPasswordDrafts(Object.fromEntries(
-        list.map((row) => [row.id, row.login_password || '']),
-      ));
-      setShowPasswords({});
-      setUsersLoaded(true);
+      setSelectedUserId((current) => (list.some((row) => row.id === current) ? current : null));
     } catch (err) {
-      setError(err.message || 'Unable to load users.');
+      setError(err.message || 'Unable to load logins.');
       setUsers([]);
-      setUsersLoaded(true);
+      setSelectedUserId(null);
     } finally {
       setLoadingUsers(false);
     }
-  }, [filterZoneId, filterRole, isSuperAdmin]);
-
-  const clearUserFilter = () => {
-    setFilterRole('');
-    setFilterSearch('');
-    if (isSuperAdmin) setFilterZoneId('');
-    setUsers([]);
-    setUsersLoaded(false);
-    setSuccess('');
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    loadZones();
+  }, [loadZones]);
 
   useEffect(() => {
-    if (!selectedRole) return;
-    setRoleDraft({
-      name: selectedRole.name,
-      description: selectedRole.description || '',
-      permissions: { ...selectedRole.permissions },
-    });
-  }, [selectedRole]);
+    loadUsers(selectedZoneId, selectedRole);
+  }, [loadUsers, selectedZoneId, selectedRole]);
 
-  const selectRole = (role) => {
-    setSelectedRoleCode(role.code);
-    setRoleDraft({
-      name: role.name,
-      description: role.description || '',
-      permissions: { ...role.permissions },
-    });
+  useEffect(() => {
+    if (!selectedUser) {
+      setPermissionDraft(emptyPermissions());
+      setPasswordDraft('');
+      setAssignRole('');
+      setShowPassword(false);
+      return;
+    }
+    setPermissionDraft({ ...emptyPermissions(), ...(selectedUser.permissions || {}) });
+    setPasswordDraft(selectedUser.login_password || '');
+    setAssignRole(selectedUser.role);
+    setShowPassword(false);
+  }, [selectedUser]);
+
+  const selectLogin = (row) => {
+    setSelectedUserId(row.id);
     setSuccess('');
     setError('');
   };
-
-  const permissionOn = (key) => Boolean(
-    roleDraft.permissions?.[key] ?? roleDraft.permissions?.show_price_mrp,
-  );
-
-  const priceMrpOn = () => (
-    PRICE_ALWAYS_VISIBLE_ROLES.includes(selectedRoleCode)
-    || permissionOn('show_price')
-    || permissionOn('show_mrp')
-  );
 
   const togglePermission = (key) => {
-    if (!isAdmin) return;
-    setRoleDraft((prev) => {
-      if (key === 'show_price_mrp') {
-        const current = Boolean(
-          prev.permissions?.show_price
-          ?? prev.permissions?.show_mrp
-          ?? prev.permissions?.show_price_mrp,
-        );
-        const next = !current;
-        return {
-          ...prev,
-          permissions: {
-            ...prev.permissions,
-            show_price: next,
-            show_mrp: next,
-            show_price_mrp: next,
-          },
-        };
-      }
-      const current = Boolean(prev.permissions?.[key]);
-      return {
-        ...prev,
-        permissions: {
-          ...prev.permissions,
-          [key]: !current,
-        },
-      };
+    if (HIDDEN_LOGIN_FEATURES.has(key)) return;
+    if (
+      selectedUser
+      && PRICE_ALWAYS_VISIBLE_ROLES.includes(selectedUser.role)
+      && (key === 'show_price' || key === 'show_mrp')
+    ) {
+      return;
+    }
+    setPermissionDraft((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const setGroupPermissions = (group, enabled) => {
+    setPermissionDraft((prev) => {
+      const next = { ...prev };
+      group.features.forEach((feature) => {
+        if (HIDDEN_LOGIN_FEATURES.has(feature.key)) return;
+        if (
+          selectedUser
+          && PRICE_ALWAYS_VISIBLE_ROLES.includes(selectedUser.role)
+          && (feature.key === 'show_price' || feature.key === 'show_mrp')
+        ) {
+          next[feature.key] = true;
+          return;
+        }
+        next[feature.key] = enabled;
+      });
+      return next;
     });
   };
 
-  const handleSaveRole = async () => {
-    if (!selectedRole || !isAdmin) return;
-    setSavingRole(true);
+  const handleSavePermissions = async () => {
+    if (!selectedUser) return;
+    setSavingPermissions(true);
     setError('');
     setSuccess('');
     try {
-      const updated = await api.updateRole(selectedRole.code, {
-        name: roleDraft.name.trim(),
-        description: roleDraft.description.trim(),
-        permissions: roleDraft.permissions,
+      const updated = await api.updateUserPermissions(selectedUser.id, {
+        permissions: permissionDraft,
       });
-      setRoles((prev) => prev.map((role) => (role.code === updated.code ? updated : role)));
-      setSuccess(`Role "${updated.name}" updated successfully.`);
+      setUsers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setSuccess(`Features saved for ${updated.display_name || updated.username}. This login must sign in again to refresh the menu.`);
+      if (updated.id === user?.id) await refreshUser({ silent: true });
     } catch (err) {
-      setError(err.message || 'Unable to update role.');
+      setError(err.message || 'Unable to save login features.');
     } finally {
-      setSavingRole(false);
+      setSavingPermissions(false);
     }
   };
 
-  const handleUserRoleChange = (userId, role) => {
-    setDraftRoles((prev) => ({ ...prev, [userId]: role }));
-  };
-
-  const handleSaveUserRole = async (row) => {
-    const nextRole = draftRoles[row.id];
-    if (!nextRole || nextRole === row.role) return;
-    setSavingUserId(row.id);
+  const handleResetPermissions = async () => {
+    if (!selectedUser) return;
+    setSavingPermissions(true);
     setError('');
     setSuccess('');
     try {
-      const updated = await api.updateUserRole(row.id, nextRole);
-      setUsers((prev) => prev.map((item) => (item.id === row.id ? updated : item)));
-      setDraftRoles((prev) => ({ ...prev, [row.id]: updated.role }));
-      setSuccess(`User ${row.display_name || row.username} assigned to ${ROLE_LABELS[updated.role]}.`);
+      const updated = await api.updateUserPermissions(selectedUser.id, { reset: true });
+      setUsers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setSuccess(`Features for ${updated.display_name || updated.username} reset to the ${ROLE_LABELS[updated.role] || updated.role} defaults.`);
+      if (updated.id === user?.id) await refreshUser({ silent: true });
     } catch (err) {
-      setError(err.message || 'Unable to update user role.');
-      setDraftRoles((prev) => ({ ...prev, [row.id]: row.role }));
+      setError(err.message || 'Unable to reset login features.');
     } finally {
-      setSavingUserId(null);
+      setSavingPermissions(false);
     }
   };
 
-  const handlePasswordDraftChange = (userId, value) => {
-    setPasswordDrafts((prev) => ({ ...prev, [userId]: value }));
-  };
-
-  const toggleShowPassword = (userId) => {
-    setShowPasswords((prev) => ({ ...prev, [userId]: !prev[userId] }));
-  };
-
-  const handleSavePassword = async (row) => {
-    const nextPassword = (passwordDrafts[row.id] || '').trim();
+  const handleSavePassword = async () => {
+    if (!selectedUser) return;
+    const nextPassword = passwordDraft.trim();
     if (nextPassword.length < 8) {
       setError('Password must be at least 8 characters.');
       return;
     }
-    if (nextPassword === (row.login_password || '')) {
-      setSuccess('Password unchanged.');
-      return;
-    }
-    setSavingPasswordId(row.id);
+    setSavingPassword(true);
     setError('');
     setSuccess('');
     try {
-      const updated = await api.updateUserPassword(row.id, nextPassword);
-      setUsers((prev) => prev.map((item) => (item.id === row.id ? updated : item)));
-      setPasswordDrafts((prev) => ({ ...prev, [row.id]: updated.login_password || nextPassword }));
-      setSuccess(`Password updated for ${row.display_name || row.username}.`);
+      const updated = await api.updateUserPassword(selectedUser.id, nextPassword);
+      setUsers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setPasswordDraft(updated.login_password || nextPassword);
+      setSuccess(`Password updated for ${updated.display_name || updated.username}.`);
     } catch (err) {
       setError(err.message || 'Unable to update password.');
     } finally {
-      setSavingPasswordId(null);
+      setSavingPassword(false);
     }
   };
 
-  const tableColSpan = 3 + (canViewPasswords ? 1 : 0) + (isAdmin ? 2 : 0);
+  const handleSaveRole = async () => {
+    if (!selectedUser || !assignRole || assignRole === selectedUser.role) return;
+    setSavingRole(true);
+    setError('');
+    setSuccess('');
+    try {
+      const updated = await api.updateUserRole(selectedUser.id, assignRole);
+      setSuccess(`User ${updated.display_name || updated.username} assigned to ${ROLE_LABELS[updated.role]}.`);
+      if (updated.role !== selectedRole) {
+        setUsers((prev) => prev.filter((item) => item.id !== updated.id));
+        setSelectedUserId(null);
+      } else {
+        setUsers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      }
+    } catch (err) {
+      setError(err.message || 'Unable to update user role.');
+    } finally {
+      setSavingRole(false);
+    }
+  };
 
   return (
     <Layout activePage="administration">
@@ -388,15 +274,15 @@ export default function RoleManagement() {
             <div>
               <h2 className="change-password-title">Role Management</h2>
               <p className="role-management-subtitle">
-                Manage role permissions, Entry Section access, and which roles can see Price / MRP.
+                Select a zone, then a role, then a login. Tick the software features that login may use.
               </p>
             </div>
             <button
               type="button"
               className="btn-outline"
               onClick={() => {
-                loadData();
-                if (usersLoaded) loadUsers();
+                loadZones();
+                loadUsers(selectedZoneId, selectedRole);
               }}
               disabled={loading || loadingUsers}
             >
@@ -407,341 +293,224 @@ export default function RoleManagement() {
           {error && <p className="change-password-message error" role="alert">{error}</p>}
           {success && <p className="change-password-message success" role="status">{success}</p>}
 
-          <div className="role-management-layout">
+          <form className="role-user-filter-bar" onSubmit={(event) => event.preventDefault()}>
+            <label className="role-user-filter-field">
+              <span>1. Zone</span>
+              <select
+                value={selectedZoneId}
+                onChange={(event) => {
+                  setSelectedZoneId(event.target.value);
+                  setSelectedRole('');
+                  setSelectedUserId(null);
+                  setUsers([]);
+                  setLoginSearch('');
+                  setSuccess('');
+                }}
+                disabled={loading}
+              >
+                <option value="">Select zone…</option>
+                {zones.map((zone) => (
+                  <option key={zone.id} value={zone.id}>
+                    {zone.name} ({zone.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="role-user-filter-field">
+              <span>2. Role</span>
+              <select
+                value={selectedRole}
+                onChange={(event) => {
+                  setSelectedRole(event.target.value);
+                  setSelectedUserId(null);
+                  setLoginSearch('');
+                  setSuccess('');
+                }}
+                disabled={!selectedZoneId}
+              >
+                <option value="">Select role…</option>
+                {roleChoices.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="role-user-filter-field role-user-filter-search">
+              <span>Search login</span>
+              <input
+                type="search"
+                value={loginSearch}
+                onChange={(event) => setLoginSearch(event.target.value)}
+                placeholder="Name, username, mobile"
+                disabled={!selectedRole}
+              />
+            </label>
+          </form>
+
+          <div className="role-login-layout">
             <aside className="role-list-panel">
-              <h3 className="role-section-title">Roles</h3>
-              {loading && <p className="role-panel-empty">Loading roles...</p>}
-              {!loading && (
-                <>
-                  <div className="role-group">
-                    <h4 className="role-group-title">Users in Lab</h4>
-                    {labRoles.length === 0 && (
-                      <p className="role-panel-empty">No lab roles.</p>
-                    )}
-                    {labRoles.map((role) => (
-                      <button
-                        key={role.code}
-                        type="button"
-                        className={`role-list-item${selectedRoleCode === role.code ? ' is-active' : ''}`}
-                        onClick={() => selectRole(role)}
-                      >
-                        <span className={roleBadgeClass(role.code)}>{displayRoleName(role)}</span>
-                        <span className="role-list-meta">{role.user_count} user{role.user_count === 1 ? '' : 's'}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="role-group">
-                    <h4 className="role-group-title">Users in Franchise</h4>
-                    {franchiseRoles.length === 0 && (
-                      <p className="role-panel-empty">No franchise roles.</p>
-                    )}
-                    {franchiseRoles.map((role) => (
-                      <button
-                        key={role.code}
-                        type="button"
-                        className={`role-list-item${selectedRoleCode === role.code ? ' is-active' : ''}`}
-                        onClick={() => selectRole(role)}
-                      >
-                        <span className={roleBadgeClass(role.code)}>{displayRoleName(role)}</span>
-                        <span className="role-list-meta">{role.user_count} user{role.user_count === 1 ? '' : 's'}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {otherRoles.length > 0 && (
-                    <div className="role-group">
-                      <h4 className="role-group-title">Other</h4>
-                      {otherRoles.map((role) => (
-                        <button
-                          key={role.code}
-                          type="button"
-                          className={`role-list-item${selectedRoleCode === role.code ? ' is-active' : ''}`}
-                          onClick={() => selectRole(role)}
-                        >
-                          <span className={roleBadgeClass(role.code)}>{displayRoleName(role)}</span>
-                          <span className="role-list-meta">{role.user_count} user{role.user_count === 1 ? '' : 's'}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
+              <h3 className="role-section-title">3. Logins</h3>
+              {!selectedZoneId && <p className="role-panel-empty">Select a zone first.</p>}
+              {selectedZoneId && !selectedRole && <p className="role-panel-empty">Select a role to list logins.</p>}
+              {selectedRole && loadingUsers && <p className="role-panel-empty">Loading logins...</p>}
+              {selectedRole && !loadingUsers && visibleUsers.length === 0 && (
+                <p className="role-panel-empty">No logins in this zone and role.</p>
               )}
+              {selectedRole && !loadingUsers && visibleUsers.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  className={`role-list-item${selectedUserId === row.id ? ' is-active' : ''}`}
+                  onClick={() => selectLogin(row)}
+                >
+                  <span className="role-login-name">{row.display_name || row.username}</span>
+                  <span className="role-list-meta">{row.username}</span>
+                  <span className={roleBadgeClass(row.role)}>{ROLE_LABELS[row.role] || row.role}</span>
+                  {row.permissions_customized && (
+                    <span className="role-custom-badge">Custom features</span>
+                  )}
+                </button>
+              ))}
             </aside>
 
             <div className="role-detail-panel">
-              {selectedRole ? (
+              {!selectedUser && (
+                <p className="role-panel-empty">Select a login to choose which features it may use.</p>
+              )}
+              {selectedUser && (
                 <>
                   <div className="role-detail-header">
-                    <h3 className="role-section-title">Manage Role: {displayRoleName(selectedRole)}</h3>
-                    {isAdmin && (
+                    <div>
+                      <h3 className="role-section-title">
+                        4. Features for {selectedUser.display_name || selectedUser.username}
+                      </h3>
+                      <p className="role-management-subtitle" style={{ marginTop: 0 }}>
+                        {selectedUser.permissions_customized
+                          ? 'This login uses custom feature ticks.'
+                          : `This login currently follows the ${ROLE_LABELS[selectedUser.role] || selectedUser.role} defaults.`}
+                      </p>
+                    </div>
+                    <div className="role-feature-actions">
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        onClick={handleResetPermissions}
+                        disabled={savingPermissions || !selectedUser.permissions_customized}
+                      >
+                        Reset to role defaults
+                      </button>
                       <button
                         type="button"
                         className="btn-blue btn-sm"
-                        onClick={handleSaveRole}
-                        disabled={!roleHasChanges || savingRole}
+                        onClick={handleSavePermissions}
+                        disabled={savingPermissions || !permissionHasChanges}
                       >
-                        {savingRole ? 'Saving...' : 'Save Role'}
+                        {savingPermissions ? 'Saving...' : 'Save features'}
                       </button>
-                    )}
-                  </div>
-
-                  <div className="role-form-grid">
-                    <div className="change-password-field">
-                      <label htmlFor="role-name">Role Name</label>
-                      <input
-                        id="role-name"
-                        type="text"
-                        value={roleDraft.name}
-                        onChange={(event) => setRoleDraft((prev) => ({ ...prev, name: event.target.value }))}
-                        disabled={!isAdmin}
-                      />
-                    </div>
-                    <div className="change-password-field role-description-field">
-                      <label htmlFor="role-description">Description</label>
-                      <textarea
-                        id="role-description"
-                        rows={2}
-                        value={roleDraft.description}
-                        onChange={(event) => setRoleDraft((prev) => ({ ...prev, description: event.target.value }))}
-                        disabled={!isAdmin}
-                      />
                     </div>
                   </div>
 
-                  <h4 className="role-permissions-title">Module Permissions</h4>
-                  <p className="role-management-subtitle" style={{ marginTop: 0 }}>
-                    Tick modules to grant access. <strong>Show Price &amp; MRP</strong> controls both amount columns together. Sidebar items update after the role logs in again.
-                  </p>
-                  <div className="role-permissions-grid">
-                    <label className="role-permission-item role-permission-item--accent">
-                      <input
-                        type="checkbox"
-                        checked={priceMrpOn()}
-                        onChange={() => togglePermission('show_price_mrp')}
-                        disabled={!isAdmin || PRICE_ALWAYS_VISIBLE_ROLES.includes(selectedRole.code)}
-                      />
-                      <span>Show Price &amp; MRP</span>
-                    </label>
-                    {MODULE_PERMISSIONS.map((item) => (
-                      <label key={item.key} className={`role-permission-item${item.key === 'entry_section' ? ' role-permission-item--accent' : ''}`}>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(roleDraft.permissions?.[item.key])}
-                          onChange={() => togglePermission(item.key)}
-                          disabled={!isAdmin}
-                        />
-                        <span>{item.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                  {PRICE_ALWAYS_VISIBLE_ROLES.includes(selectedRole.code) && (
-                    <p className="role-readonly-note">Admin and Super Admin always see Price and MRP.</p>
+                  {FEATURE_GROUPS.map((group) => {
+                    const features = group.features.filter((feature) => !HIDDEN_LOGIN_FEATURES.has(feature.key));
+                    if (!features.length) return null;
+                    return (
+                      <section key={group.id} className="role-feature-group">
+                        <div className="role-feature-group-header">
+                          <h4 className="role-permissions-title">{group.label}</h4>
+                          <div className="role-feature-group-actions">
+                            <button type="button" className="btn-outline btn-sm" onClick={() => setGroupPermissions(group, true)}>
+                              Allow all
+                            </button>
+                            <button type="button" className="btn-outline btn-sm" onClick={() => setGroupPermissions(group, false)}>
+                              Deny all
+                            </button>
+                          </div>
+                        </div>
+                        <div className="role-permissions-grid">
+                          {features.map((feature) => {
+                            const lockedAmount = PRICE_ALWAYS_VISIBLE_ROLES.includes(selectedUser.role)
+                              && (feature.key === 'show_price' || feature.key === 'show_mrp');
+                            return (
+                              <label key={feature.key} className={`role-permission-item${feature.key === 'entry_section' ? ' role-permission-item--accent' : ''}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(permissionDraft[feature.key])}
+                                  onChange={() => togglePermission(feature.key)}
+                                  disabled={lockedAmount}
+                                />
+                                <span>{feature.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    );
+                  })}
+                  {PRICE_ALWAYS_VISIBLE_ROLES.includes(selectedUser.role) && (
+                    <p className="role-readonly-note">Admin logins always see Price and MRP.</p>
                   )}
+
+                  <div className="role-login-account">
+                    <h4 className="role-permissions-title">Login account</h4>
+                    <div className="role-form-grid">
+                      <div className="change-password-field">
+                        <label htmlFor="login-password">Password</label>
+                        <div className="role-password-cell">
+                          <input
+                            id="login-password"
+                            type={showPassword ? 'text' : 'password'}
+                            value={passwordDraft}
+                            onChange={(event) => setPasswordDraft(event.target.value)}
+                            autoComplete="new-password"
+                          />
+                          <label className="role-password-show">
+                            <input
+                              type="checkbox"
+                              checked={showPassword}
+                              onChange={() => setShowPassword((prev) => !prev)}
+                            />
+                            Show
+                          </label>
+                          <button
+                            type="button"
+                            className="btn-outline btn-sm"
+                            onClick={handleSavePassword}
+                            disabled={savingPassword || passwordDraft.trim().length < 8 || passwordDraft === (selectedUser.login_password || '')}
+                          >
+                            {savingPassword ? 'Saving...' : 'Set'}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="change-password-field">
+                        <label htmlFor="login-role">Assign role</label>
+                        <div className="role-password-cell">
+                          <select
+                            id="login-role"
+                            value={assignRole}
+                            onChange={(event) => setAssignRole(event.target.value)}
+                            disabled={selectedUser.id === user?.id}
+                          >
+                            {assignableRoles.map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="btn-blue btn-sm"
+                            onClick={handleSaveRole}
+                            disabled={savingRole || selectedUser.id === user?.id || assignRole === selectedUser.role}
+                          >
+                            {savingRole ? 'Saving...' : 'Update'}
+                          </button>
+                        </div>
+                        {selectedUser.id === user?.id && (
+                          <span className="role-self-note">Your account</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </>
-              ) : (
-                <p className="role-panel-empty">Select a role to manage permissions.</p>
               )}
             </div>
-          </div>
-
-          <div className="role-users-section">
-            <h3 className="role-section-title">Assign Roles to Users</h3>
-            <p className="role-management-subtitle">
-              Select a zone (and optional role), then apply the filter to load users.
-            </p>
-
-            <form
-              className="role-user-filter-bar"
-              onSubmit={(event) => {
-                event.preventDefault();
-                loadUsers();
-              }}
-            >
-              <label className="role-user-filter-field">
-                <span>Zone</span>
-                <select
-                  value={filterZoneId}
-                  onChange={(event) => {
-                    setFilterZoneId(event.target.value);
-                    setUsersLoaded(false);
-                    setUsers([]);
-                  }}
-                  required
-                >
-                  <option value="">Select zone…</option>
-                  {zones.map((zone) => (
-                    <option key={zone.id} value={zone.id}>
-                      {zone.name} ({zone.code})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="role-user-filter-field">
-                <span>Role</span>
-                <select
-                  value={filterRole}
-                  onChange={(event) => {
-                    setFilterRole(event.target.value);
-                    setUsersLoaded(false);
-                    setUsers([]);
-                  }}
-                >
-                  <option value="">All roles</option>
-                  {ROLE_OPTIONS.filter((option) => (
-                    isSuperAdmin || (option.value !== ROLES.ADMIN && option.value !== ROLES.SUPER_ADMIN)
-                  )).map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="role-user-filter-field role-user-filter-search">
-                <span>Search</span>
-                <input
-                  type="search"
-                  value={filterSearch}
-                  onChange={(event) => setFilterSearch(event.target.value)}
-                  placeholder="Name, username, mobile"
-                  disabled={!usersLoaded}
-                />
-              </label>
-              <div className="role-user-filter-actions">
-                <button type="submit" className="btn-blue btn-sm" disabled={loadingUsers || !filterZoneId}>
-                  {loadingUsers ? 'Loading…' : 'Apply Filter'}
-                </button>
-                <button type="button" className="btn-outline btn-sm" onClick={clearUserFilter} disabled={loadingUsers}>
-                  Clear
-                </button>
-              </div>
-            </form>
-
-            {!usersLoaded && !loadingUsers && (
-              <p className="role-panel-empty">
-                No users shown yet. Choose a zone and click Apply Filter.
-              </p>
-            )}
-
-            {(usersLoaded || loadingUsers) && (
-              <div className="data-table-wrap">
-                <div className="data-table-scroll">
-                  <table className="data-table role-management-table">
-                    <thead>
-                      <tr>
-                        <th>Username</th>
-                        {canViewPasswords && <th>Password</th>}
-                        <th>Display Name</th>
-                        <th>Current Role</th>
-                        {isAdmin && <th>Assign Role</th>}
-                        {isAdmin && <th>Action</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loadingUsers && (
-                        <tr>
-                          <td colSpan={tableColSpan} className="empty-msg">Loading users...</td>
-                        </tr>
-                      )}
-                      {!loadingUsers && visibleUsers.length === 0 && (
-                        <tr>
-                          <td colSpan={tableColSpan} className="empty-msg">No users match this filter.</td>
-                        </tr>
-                      )}
-                      {!loadingUsers && visibleUsers.map((row) => {
-                        const isSelf = row.id === user?.id;
-                        const draftRole = draftRoles[row.id] || row.role;
-                        const hasChanges = draftRole !== row.role;
-                        const passwordValue = passwordDrafts[row.id] ?? row.login_password ?? '';
-                        const passwordDirty = passwordValue !== (row.login_password || '');
-                        return (
-                          <tr key={row.id}>
-                            <td>{row.username}</td>
-                            {canViewPasswords && (
-                              <td>
-                                <div className="role-password-cell">
-                                  <input
-                                    type={showPasswords[row.id] ? 'text' : 'password'}
-                                    value={passwordValue}
-                                    onChange={(event) => handlePasswordDraftChange(row.id, event.target.value)}
-                                    placeholder="Set password"
-                                    autoComplete="new-password"
-                                    disabled={savingPasswordId === row.id}
-                                  />
-                                  <label className="role-password-show">
-                                    <input
-                                      type="checkbox"
-                                      checked={Boolean(showPasswords[row.id])}
-                                      onChange={() => toggleShowPassword(row.id)}
-                                    />
-                                    Show
-                                  </label>
-                                  <button
-                                    type="button"
-                                    className="btn-outline btn-sm"
-                                    onClick={() => handleSavePassword(row)}
-                                    disabled={
-                                      savingPasswordId === row.id
-                                      || !passwordDirty
-                                      || passwordValue.trim().length < 8
-                                    }
-                                  >
-                                    {savingPasswordId === row.id ? 'Saving...' : 'Set'}
-                                  </button>
-                                </div>
-                              </td>
-                            )}
-                            <td>{row.display_name || '—'}</td>
-                            <td>
-                              <span className={roleBadgeClass(row.role)}>
-                                {ROLE_LABELS[row.role] || row.role}
-                              </span>
-                            </td>
-                            {isAdmin && (
-                              <td>
-                                <select
-                                  value={draftRole}
-                                  onChange={(event) => handleUserRoleChange(row.id, event.target.value)}
-                                  disabled={isSelf || savingUserId === row.id}
-                                >
-                                  {assignableRoles.map((option) => (
-                                    <option key={option.value} value={option.value}>{option.label}</option>
-                                  ))}
-                                  {!assignableRoles.some((option) => option.value === draftRole) && (
-                                    <option value={draftRole}>{ROLE_LABELS[draftRole] || draftRole}</option>
-                                  )}
-                                </select>
-                                {isSelf && <span className="role-self-note">Your account</span>}
-                              </td>
-                            )}
-                            {isAdmin && (
-                              <td>
-                                <button
-                                  type="button"
-                                  className="btn-blue btn-sm"
-                                  onClick={() => handleSaveUserRole(row)}
-                                  disabled={isSelf || !hasChanges || savingUserId === row.id}
-                                >
-                                  {savingUserId === row.id ? 'Saving...' : 'Update'}
-                                </button>
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                {usersLoaded && !loadingUsers && (
-                  <p className="role-management-subtitle" style={{ marginTop: '0.75rem' }}>
-                    Showing {visibleUsers.length} user{visibleUsers.length === 1 ? '' : 's'}.
-                  </p>
-                )}
-              </div>
-            )}
-            {!isAdmin && (
-              <p className="role-readonly-note">
-                You can view roles and permissions. Only admins can edit roles or assign them to users.
-              </p>
-            )}
           </div>
         </section>
       </main>

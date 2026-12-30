@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ADMIN_COLUMNS } from '../utils/adminModules';
+import { canSeeNavItem } from '../utils/rolePermissions';
 import { useAuth } from '../context/AuthContext';
 import NavIcon from './NavIcon';
 
@@ -8,16 +9,12 @@ function linkPath(link) {
   return link.href || `/admin/${link.slug}`;
 }
 
-function canSeeColumn(column, role) {
+function canSeeColumn(column, user) {
+  const role = user?.role;
   if (column.roles?.length && !column.roles.includes(role)) return false;
   if (column.excludeRoles?.includes(role)) return false;
-  return true;
-}
-
-function canSeeAdminLink(link, role) {
-  if (link.excludeRoles?.includes(role)) return false;
-  if (link.roles?.length && !link.roles.includes(role)) return false;
-  return true;
+  if (role === 'super_admin') return true;
+  return (column.links || []).some((link) => canSeeNavItem(link, user));
 }
 
 function isLinkActive(path, pathname, search = '') {
@@ -39,11 +36,10 @@ function isLinkActive(path, pathname, search = '') {
 export default function AdminSidebar() {
   const location = useLocation();
   const { user } = useAuth();
-  const role = user?.role;
 
   const columns = useMemo(
-    () => ADMIN_COLUMNS.filter((column) => canSeeColumn(column, role)),
-    [role],
+    () => ADMIN_COLUMNS.filter((column) => canSeeColumn(column, user)),
+    [user],
   );
 
   const [openSectionId, setOpenSectionId] = useState(() => {
@@ -66,8 +62,10 @@ export default function AdminSidebar() {
 
       <nav className="admin-sidebar-nav">
         {columns.map((column) => {
+          const visibleLinks = column.links.filter((link) => canSeeNavItem(link, user));
+          if (!visibleLinks.length) return null;
           const isOpen = openSectionId === column.id;
-          const sectionHasActive = column.links.some(
+          const sectionHasActive = visibleLinks.some(
             (link) => isLinkActive(linkPath(link), location.pathname, location.search),
           );
           return (
@@ -87,7 +85,7 @@ export default function AdminSidebar() {
               </button>
               {isOpen && (
                 <ul className="admin-sidebar-links">
-                  {column.links.filter((link) => canSeeAdminLink(link, role)).map((link) => {
+                  {visibleLinks.map((link) => {
                     const path = linkPath(link);
                     const isActive = isLinkActive(path, location.pathname, location.search);
                     return (

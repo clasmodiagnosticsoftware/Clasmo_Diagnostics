@@ -1,7 +1,25 @@
 from rest_framework import permissions
 
 from .models import LabRole, User
-from .role_permissions import role_has_entry_section
+from .role_permissions import user_has_feature
+
+
+def _role_permissions_for(user):
+    role_code = getattr(user, 'role', '') or ''
+    try:
+        lab_role = LabRole.objects.filter(code=role_code).only('permissions').first()
+        return lab_role.permissions if lab_role else None
+    except Exception:
+        return None
+
+
+def user_can(user, *keys) -> bool:
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False) or getattr(user, 'role', '') == User.ROLE_SUPER_ADMIN:
+        return True
+    permissions = _role_permissions_for(user)
+    return any(user_has_feature(user, key, permissions) for key in keys if key)
 
 # Roles allowed to view/create patient bookings and registration master data.
 PATIENT_ENTRY_ROLES = frozenset({
@@ -14,17 +32,7 @@ PATIENT_ENTRY_ROLES = frozenset({
 
 
 def user_has_entry_section(user) -> bool:
-    if not user or not getattr(user, 'is_authenticated', False):
-        return False
-    if getattr(user, 'is_superuser', False):
-        return True
-    role_code = getattr(user, 'role', '') or ''
-    try:
-        lab_role = LabRole.objects.filter(code=role_code).only('permissions').first()
-        permissions = lab_role.permissions if lab_role else None
-    except Exception:
-        permissions = None
-    return role_has_entry_section(role_code, permissions)
+    return user_can(user, 'entry_section')
 
 # Admin + franchise hierarchy — pricing, wallets, commissions.
 PRICING_WALLET_ROLES = PATIENT_ENTRY_ROLES
@@ -95,7 +103,7 @@ class CanAccessPatientEntry(permissions.BasePermission):
     message = 'You do not have permission to access patient entry data.'
 
     def has_permission(self, request, view):
-        return user_has_entry_section(request.user)
+        return user_can(request.user, 'entry_section', 'registration', 'search')
 
 
 # Technicians / reception browse zone reports for workflow (cancel, accession, etc.).
@@ -110,9 +118,17 @@ class CanReadRegistrations(permissions.BasePermission):
     message = 'You do not have permission to access patient entry data.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in REPORT_READ_ROLES
+        return user_can(
+            request.user,
+            'search',
+            'all_reports',
+            'search_reports',
+            'entry_section',
+            'test_result',
+            'find_barcode',
+            'clinical_history',
+            'sample_accession',
+            'registration',
         )
 
 
@@ -120,9 +136,12 @@ class CanAccessPricingWallet(permissions.BasePermission):
     message = 'You do not have permission to access pricing and wallet data.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in PRICING_WALLET_ROLES
+        return user_can(
+            request.user,
+            'pricing_credits',
+            'admin_franchise_credits',
+            'franchise_prime_credits',
+            'franchise_sub_credits',
         )
 
 
@@ -146,60 +165,42 @@ class CanAccessHolds(permissions.BasePermission):
     message = 'You do not have permission to access hold tests.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in HOLD_ACCESS_ROLES
-        )
+        return user_can(request.user, 'hold_tests')
 
 
 class CanPlaceHolds(permissions.BasePermission):
     message = 'You do not have permission to place hold tests.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in HOLD_STAFF_ROLES
-        )
+        return user_can(request.user, 'hold_tests')
 
 
 class CanAccessRejections(permissions.BasePermission):
     message = 'You do not have permission to access sample rejections.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in REJECTION_ACCESS_ROLES
-        )
+        return user_can(request.user, 'sample_rejection')
 
 
 class CanRejectSamples(permissions.BasePermission):
     message = 'You do not have permission to reject samples.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in REJECTION_STAFF_ROLES
-        )
+        return user_can(request.user, 'sample_rejection')
 
 
 class CanAccessCancellations(permissions.BasePermission):
     message = 'You do not have permission to access test cancellations.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in CANCEL_ACCESS_ROLES
-        )
+        return user_can(request.user, 'test_cancellation')
 
 
 class CanCancelTests(permissions.BasePermission):
     message = 'You do not have permission to cancel tests.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in CANCEL_STAFF_ROLES
-        )
+        return user_can(request.user, 'test_cancellation')
 
 
 OUTSOURCE_ROLES = REJECTION_STAFF_ROLES
@@ -223,40 +224,28 @@ class CanAccessSampleAccession(permissions.BasePermission):
     message = 'You do not have permission to access sample accession.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in SAMPLE_ACCESSION_ROLES
-        )
+        return user_can(request.user, 'sample_accession')
 
 
 class CanAccessExtraSamples(permissions.BasePermission):
     message = 'You do not have permission to access extra samples.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in EXTRA_SAMPLE_ROLES
-        )
+        return user_can(request.user, 'extra_sample')
 
 
 class CanAccessScanLog(permissions.BasePermission):
     message = 'You do not have permission to access scan logs.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in SCAN_LOG_ROLES
-        )
+        return user_can(request.user, 'scan_log')
 
 
 class CanAccessOutsource(permissions.BasePermission):
     message = 'You do not have permission to access outsource transfers.'
 
     def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in OUTSOURCE_ROLES
-        )
+        return user_can(request.user, 'out_sources', 'out_received')
 
 
 class IsAdmin(permissions.BasePermission):

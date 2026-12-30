@@ -87,6 +87,15 @@ class User(AbstractUser):
         related_name='franchise_children',
         help_text='Parent Supreme or Prime account in the management chain.',
     )
+    permissions = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text='Per-login feature ticks. Used when permissions_customized is true.',
+    )
+    permissions_customized = models.BooleanField(
+        default=False,
+        help_text='When true, this login uses its own feature ticks instead of the role defaults.',
+    )
 
     def expected_parent_role(self):
         if self.role == self.ROLE_FRANCHISEE:

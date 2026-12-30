@@ -314,6 +314,7 @@ body.nav-scroll-lock {
   }
 
   .role-management-layout,
+  .role-login-layout,
   .role-form-grid {
     grid-template-columns: 1fr;
   }

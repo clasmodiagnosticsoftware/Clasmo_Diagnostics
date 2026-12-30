@@ -2,19 +2,12 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import NavIcon from './NavIcon';
 import { FRANCHISE_NAV } from '../utils/franchiseNav';
-import { userHasPermission } from '../utils/rolePermissions';
+import { canSeeNavItem } from '../utils/rolePermissions';
 
 function FranchiseNavIcon({ iconId }) {
   return <NavIcon id={iconId} />;
 }
 
-function canSeeNavItem(item, user) {
-  const role = user?.role;
-  if (item.excludeRoles?.includes(role)) return false;
-  if (item.roles?.length && !item.roles.includes(role)) return false;
-  if (item.permission && !userHasPermission(user, item.permission)) return false;
-  return true;
-}
 
 function menuIdForPath(pathname) {
   if (pathname.startsWith('/reception/')) {

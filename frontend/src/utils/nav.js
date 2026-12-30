@@ -10,41 +10,47 @@ import {
 import { RECEPTION_NAV_ITEMS } from './receptionNav';
 
 export const NAV = [
-  { id: 'dashboard', label: 'Dashboard', href: '/dashboard' },
+  { id: 'dashboard', label: 'Dashboard', href: '/dashboard', permission: 'dashboard' },
   {
     id: 'search',
     label: 'Search',
     href: '/search',
+    permission: 'search',
     excludeRoles: NO_PATIENT_ENTRY_ROLES,
   },
   {
     id: 'registration',
     label: 'Test Registration',
     href: '/entry/new',
+    permission: 'registration',
     excludeRoles: NO_PATIENT_ENTRY_ROLES,
   },
   {
     id: 'barcode-link',
     label: 'Link Barcode',
     href: '/barcode-link',
+    permission: 'barcode_link',
     excludeRoles: NO_PATIENT_ENTRY_ROLES,
   },
   {
     id: 'sample-scan',
     label: 'Sample Scan',
     href: '/sample-scan',
+    permission: 'sample_scan',
     roles: SAMPLE_SCAN_ROLES,
   },
   {
     id: 'test-result',
     label: 'Test Result',
     href: '/test-result',
+    permission: 'test_result',
     excludeRoles: NO_PATIENT_ENTRY_ROLES,
   },
   {
     id: 'test-portfolio',
     label: 'Test Portfolio',
     href: '/portfolio/test-list',
+    permission: 'test_list',
     excludeRoles: [ROLES.PATHOLOGIST, ROLES.RECEPTIONIST],
     children: [
       { label: 'Test List', href: '/portfolio/test-list' },
@@ -57,6 +63,7 @@ export const NAV = [
     label: 'Administration',
     href: '/administration',
     megaMenu: true,
+    permission: 'administration',
     excludeRoles: [ROLES.PATHOLOGIST, ROLES.RECEPTIONIST],
   },
   {
@@ -76,12 +83,14 @@ export const NAV = [
     id: 'user-signup',
     label: 'New User Sign Up',
     href: '/user-signup',
+    permission: 'user_signup',
     roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HR, ROLES.SUPER_FRANCHISEE, ROLES.FRANCHISEE],
   },
   {
     id: 'reports',
     label: 'Reports',
     href: '/reports',
+    permission: 'reports',
     excludeRoles: NO_PATIENT_ENTRY_ROLES,
     children: [
       { label: 'Daily Summary', href: '/reports#daily' },
@@ -94,6 +103,7 @@ export const NAV = [
     id: 'device-request',
     label: 'Device Request',
     href: '/device/pickup-request',
+    permission: 'device_request',
     excludeRoles: [ROLES.PATHOLOGIST],
     children: [
       { label: 'Pickup Request Page', href: '/device/pickup-request' },
@@ -113,18 +123,19 @@ export const NAV = [
       { label: 'CLASMO DIAGNOSTICS PVT.LTD.', href: '/search', active: true },
     ],
   },
-  { id: 'give-feedback', label: 'Give Feedback', href: '/give-feedback', excludeRoles: [ROLES.PATHOLOGIST] },
-  { id: 'help', label: 'Help', href: '/help' },
+  { id: 'give-feedback', label: 'Give Feedback', href: '/give-feedback', permission: 'give_feedback', excludeRoles: [ROLES.PATHOLOGIST] },
+  { id: 'help', label: 'Help', href: '/help', permission: 'help' },
 ];
 
 /** Portal sidebar layout for non-franchise roles (Admin, HR, Pathologist, etc.). */
 export const STANDARD_NAV = [
-  { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: 'dashboard' },
+  { id: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: 'dashboard', permission: 'dashboard' },
   {
     id: 'search',
     label: 'Search',
     href: '/search',
     icon: 'search',
+    permission: 'search',
     excludeRoles: NO_PATIENT_ENTRY_ROLES,
   },
   {
@@ -132,6 +143,7 @@ export const STANDARD_NAV = [
     label: 'My Business',
     href: '/my-business',
     icon: 'franchise',
+    permission: 'my_business',
     roles: [ROLES.SUPER_ADMIN],
   },
   {
@@ -146,6 +158,7 @@ export const STANDARD_NAV = [
         label: 'Sample Scan',
         href: '/sample-scan',
         icon: 'chip',
+        permission: 'sample_scan',
         roles: SAMPLE_SCAN_ROLES,
         excludeRoles: [ROLES.SUPER_ADMIN],
       },
@@ -172,6 +185,7 @@ export const STANDARD_NAV = [
         label: 'Report Section',
         href: '/reports-section/all',
         icon: 'layers',
+        permission: 'all_reports',
         excludeRoles: [...NO_PATIENT_ENTRY_ROLES, ROLES.SUPER_ADMIN],
         children: [
           { label: 'All Reports', href: '/reports-section/all' },
@@ -188,6 +202,7 @@ export const STANDARD_NAV = [
         label: 'Find Barcode',
         href: '/notifications/find-barcode',
         icon: 'chip',
+        permission: 'find_barcode',
         roles: PATIENT_ENTRY_ROLES,
         excludeRoles: [ROLES.SUPER_ADMIN],
       },
@@ -196,6 +211,7 @@ export const STANDARD_NAV = [
         label: 'Clinical History',
         href: '/notifications/clinical-history',
         icon: 'chip',
+        permission: 'clinical_history',
         roles: PATIENT_ENTRY_ROLES,
         excludeRoles: [ROLES.SUPER_ADMIN],
       },
@@ -204,6 +220,7 @@ export const STANDARD_NAV = [
         label: 'Test Cancellation',
         href: '/notifications/test-cancellation',
         icon: 'layers',
+        permission: 'test_cancellation',
         roles: PATIENT_ENTRY_ROLES,
         excludeRoles: [ROLES.SUPER_ADMIN],
       },
@@ -212,6 +229,7 @@ export const STANDARD_NAV = [
         label: 'Hold Tests',
         href: '/hold-tests',
         icon: 'chip',
+        permission: 'hold_tests',
         roles: HOLD_STAFF_ROLES,
         excludeRoles: [ROLES.RECEPTIONIST, ROLES.SUPER_ADMIN],
       },
@@ -220,6 +238,7 @@ export const STANDARD_NAV = [
         label: 'Rejection',
         href: '/sample-rejection',
         icon: 'layers',
+        permission: 'sample_rejection',
         roles: REJECTION_STAFF_ROLES,
         excludeRoles: [ROLES.RECEPTIONIST, ROLES.SUPER_ADMIN],
       },
@@ -234,6 +253,7 @@ export const STANDARD_NAV = [
         href: '/franchise/online-payment',
         icon: 'payment',
         accent: true,
+        permission: 'online_payment',
         roles: ADMIN_ROLES,
       },
       {
@@ -241,6 +261,7 @@ export const STANDARD_NAV = [
         label: 'Payment History',
         href: '/franchise/payment-history',
         icon: 'layers',
+        permission: 'payment_history',
         roles: ADMIN_ROLES,
       },
     ],
@@ -253,6 +274,7 @@ export const STANDARD_NAV = [
         label: 'Test Portfolio',
         href: '/portfolio/test-list',
         icon: 'layers',
+        permission: 'test_list',
         excludeRoles: [ROLES.PATHOLOGIST, ROLES.RECEPTIONIST],
         children: [
           { label: 'Test List', href: '/portfolio/test-list' },
@@ -270,6 +292,7 @@ export const STANDARD_NAV = [
         label: 'Administration',
         href: '/administration',
         icon: 'administration',
+        permission: 'administration',
         excludeRoles: [ROLES.PATHOLOGIST, ROLES.RECEPTIONIST],
       },
       {
@@ -292,6 +315,7 @@ export const STANDARD_NAV = [
         label: 'New User Sign Up',
         href: '/user-signup',
         icon: 'user-signup',
+        permission: 'user_signup',
         roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.HR, ROLES.SUPER_FRANCHISEE, ROLES.FRANCHISEE],
       },
     ],
@@ -304,15 +328,17 @@ export const STANDARD_NAV = [
         label: 'Change Password',
         href: '/admin/change-password',
         icon: 'settings',
+        permission: 'change_password',
       },
       {
         id: 'give-feedback',
         label: 'Give Feedback',
         href: '/give-feedback',
         icon: 'give-feedback',
+        permission: 'give_feedback',
         excludeRoles: [ROLES.PATHOLOGIST],
       },
-      { id: 'help', label: 'Help', href: '/help', icon: 'help' },
+      { id: 'help', label: 'Help', href: '/help', icon: 'help', permission: 'help' },
       { id: 'logout', label: 'Logout', href: '#logout', icon: 'logout', action: 'logout' },
     ],
   },

@@ -30,7 +30,7 @@ import EnquireBox from './pages/EnquireBox';
 import UserSignUp from './pages/UserSignUp';
 import SelfPatientQuery from './pages/SelfPatientQuery';
 import TestQuorum from './pages/TestQuorum';
-import { getAllAdminModules } from './utils/adminModules';
+import { getAllAdminModules, permissionForAdminModule } from './utils/adminModules';
 import GiveFeedback from './pages/GiveFeedback';
 import Dashboard from './pages/Dashboard';
 import ElabPay from './pages/ElabPay';
@@ -103,9 +103,10 @@ const FRANCHISE_PAGES = [
     title: 'Payment History',
     activePage: 'payment-history',
     allowedRoles: [...FRANCHISE_ROLES, ...ADMIN_ROLES],
+    permission: 'payment_history',
   },
-  { path: 'my-staff', title: 'My Staff', activePage: 'my-staff' },
-  { path: 'update-profile', title: 'Update Profile', activePage: 'update-profile' },
+  { path: 'my-staff', title: 'My Staff', activePage: 'my-staff', permission: 'franchise_staff' },
+  { path: 'update-profile', title: 'Update Profile', activePage: 'update-profile', permission: 'franchise_update_profile' },
 ];
 
 export default function App() {
@@ -119,15 +120,15 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/test-quorum" element={<TestQuorum />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/search" element={<ProtectedRoute allowedRoles={PATIENT_ENTRY_ROLES}><Search /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute requirePermission="dashboard"><Dashboard /></ProtectedRoute>} />
+          <Route path="/search" element={<ProtectedRoute requirePermission="search"><Search /></ProtectedRoute>} />
           <Route path="/open" element={<ProtectedRoute><OpenBarcode /></ProtectedRoute>} />
           <Route path="/barcode-print" element={<ProtectedRoute><BarcodePrinting /></ProtectedRoute>} />
-          <Route path="/barcode-link" element={<ProtectedRoute allowedRoles={PATIENT_ENTRY_ROLES}><BarcodeLink /></ProtectedRoute>} />
+          <Route path="/barcode-link" element={<ProtectedRoute requirePermission="barcode_link"><BarcodeLink /></ProtectedRoute>} />
           <Route
             path="/sample-scan"
             element={(
-              <ProtectedRoute allowedRoles={SAMPLE_SCAN_ROLES}>
+              <ProtectedRoute requirePermission="sample_scan">
                 <SampleScan />
               </ProtectedRoute>
             )}
@@ -135,7 +136,7 @@ export default function App() {
           <Route
             path="/notifications/find-barcode"
             element={(
-              <ProtectedRoute allowedRoles={PATIENT_ENTRY_ROLES}>
+              <ProtectedRoute requirePermission="find_barcode">
                 <FindBarcode />
               </ProtectedRoute>
             )}
@@ -143,7 +144,7 @@ export default function App() {
           <Route
             path="/notifications/clinical-history"
             element={(
-              <ProtectedRoute allowedRoles={TECHNICIAN_REPORT_ROLES}>
+              <ProtectedRoute requirePermission="clinical_history">
                 <ClinicalHistory />
               </ProtectedRoute>
             )}
@@ -151,7 +152,7 @@ export default function App() {
           <Route
             path="/notifications/test-cancellation"
             element={(
-              <ProtectedRoute allowedRoles={TEST_CANCELLATION_ROLES}>
+              <ProtectedRoute requirePermission="test_cancellation">
                 <TestCancellation />
               </ProtectedRoute>
             )}
@@ -159,7 +160,7 @@ export default function App() {
           <Route
             path="/notifications/scan"
             element={(
-              <ProtectedRoute allowedRoles={SAMPLE_SCAN_ROLES}>
+              <ProtectedRoute requirePermission="sample_scan">
                 <Scan activePage="barcode-scan" />
               </ProtectedRoute>
             )}
@@ -168,7 +169,7 @@ export default function App() {
           <Route
             path="/reception/out-sources"
             element={(
-              <ProtectedRoute allowedRoles={RECEPTION_WORKFLOW_ROLES}>
+              <ProtectedRoute requirePermission="out_sources">
                 <OutSources />
               </ProtectedRoute>
             )}
@@ -176,7 +177,7 @@ export default function App() {
           <Route
             path="/reception/out-received"
             element={(
-              <ProtectedRoute allowedRoles={RECEPTION_WORKFLOW_ROLES}>
+              <ProtectedRoute requirePermission="out_received">
                 <OutReceived />
               </ProtectedRoute>
             )}
@@ -184,7 +185,7 @@ export default function App() {
           <Route
             path="/reception/extra-sample"
             element={(
-              <ProtectedRoute allowedRoles={RECEPTION_WORKFLOW_ROLES}>
+              <ProtectedRoute requirePermission="extra_sample">
                 <Scan activePage="extra-sample" pageTitle="Extra Sample" />
               </ProtectedRoute>
             )}
@@ -192,7 +193,7 @@ export default function App() {
           <Route
             path="/reception/sample-accession"
             element={(
-              <ProtectedRoute allowedRoles={RECEPTION_WORKFLOW_ROLES}>
+              <ProtectedRoute requirePermission="sample_accession">
                 <SampleAccession />
               </ProtectedRoute>
             )}
@@ -200,7 +201,7 @@ export default function App() {
           <Route
             path="/reception/client-all-booking"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.TECHNICIAN]}>
+              <ProtectedRoute requirePermission="client_all_booking">
                 <ClientAllBooking />
               </ProtectedRoute>
             )}
@@ -208,7 +209,7 @@ export default function App() {
           <Route
             path="/reception/scan-log"
             element={(
-              <ProtectedRoute allowedRoles={[...RECEPTION_WORKFLOW_ROLES, ...ADMIN_ROLES]}>
+              <ProtectedRoute requirePermission="scan_log">
                 <ScanLog />
               </ProtectedRoute>
             )}
@@ -218,7 +219,7 @@ export default function App() {
               key={page.path}
               path={`/reception/${page.path}`}
               element={(
-                <ProtectedRoute allowedRoles={RECEPTION_WORKFLOW_ROLES}>
+                <ProtectedRoute requirePermission={page.permission}>
                   <ReceptionModule
                     title={page.title}
                     activePage={page.activePage}
@@ -230,7 +231,7 @@ export default function App() {
           <Route
             path="/hold-tests"
             element={(
-              <ProtectedRoute allowedRoles={HOLD_STAFF_ROLES}>
+              <ProtectedRoute requirePermission="hold_tests">
                 <HoldTests />
               </ProtectedRoute>
             )}
@@ -238,13 +239,13 @@ export default function App() {
           <Route
             path="/sample-rejection"
             element={(
-              <ProtectedRoute allowedRoles={REJECTION_STAFF_ROLES}>
+              <ProtectedRoute requirePermission="sample_rejection">
                 <SampleRejection />
               </ProtectedRoute>
             )}
           />
-          <Route path="/bill-receipt" element={<ProtectedRoute allowedRoles={PATIENT_ENTRY_ROLES}><BillReceipt /></ProtectedRoute>} />
-          <Route path="/test-result-entry" element={<ProtectedRoute><TestResultEntry /></ProtectedRoute>} />
+          <Route path="/bill-receipt" element={<ProtectedRoute requirePermission="registration"><BillReceipt /></ProtectedRoute>} />
+          <Route path="/test-result-entry" element={<ProtectedRoute requirePermission="test_result_entry"><TestResultEntry /></ProtectedRoute>} />
           <Route path="/registration" element={<ProtectedRoute requirePermission="entry_section"><Navigate to="/entry/new" replace /></ProtectedRoute>} />
           <Route
             path="/entry"
@@ -285,7 +286,7 @@ export default function App() {
           <Route
             path="/reports-section"
             element={(
-              <ProtectedRoute allowedRoles={TECHNICIAN_REPORT_ROLES}>
+              <ProtectedRoute requirePermission="all_reports">
                 <Navigate to="/reports-section/all" replace />
               </ProtectedRoute>
             )}
@@ -293,7 +294,7 @@ export default function App() {
           <Route
             path="/reports-section/all"
             element={(
-              <ProtectedRoute allowedRoles={TECHNICIAN_REPORT_ROLES}>
+              <ProtectedRoute requirePermission="all_reports">
                 <AllReports />
               </ProtectedRoute>
             )}
@@ -301,7 +302,7 @@ export default function App() {
           <Route
             path="/reports-section/all/enter/:labCode"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.TECHNICIAN]}>
+              <ProtectedRoute requirePermission="test_result_entry">
                 <TechnicianManualEntry />
               </ProtectedRoute>
             )}
@@ -309,7 +310,7 @@ export default function App() {
           <Route
             path="/reports-section/search"
             element={(
-              <ProtectedRoute allowedRoles={TECHNICIAN_REPORT_ROLES}>
+              <ProtectedRoute requirePermission="search_reports">
                 <SearchReports />
               </ProtectedRoute>
             )}
@@ -317,48 +318,48 @@ export default function App() {
           <Route
             path="/reports-section/detail/:labCode"
             element={(
-              <ProtectedRoute allowedRoles={TECHNICIAN_REPORT_ROLES}>
+              <ProtectedRoute requirePermission="all_reports">
                 <ReportDetail />
               </ProtectedRoute>
             )}
           />
-          <Route path="/test-result" element={<ProtectedRoute allowedRoles={TECHNICIAN_REPORT_ROLES}><TestResult /></ProtectedRoute>} />
-          <Route path="/portfolio/test-list" element={<ProtectedRoute allowedRoles={TEST_PORTFOLIO_ROLES}><TestList /></ProtectedRoute>} />
+          <Route path="/test-result" element={<ProtectedRoute requirePermission="test_result"><TestResult /></ProtectedRoute>} />
+          <Route path="/portfolio/test-list" element={<ProtectedRoute requirePermission="test_list"><TestList /></ProtectedRoute>} />
           <Route path="/portfolio/test-profile" element={<ProtectedRoute requirePermission="test_profile"><TestProfile /></ProtectedRoute>} />
           <Route path="/admin/test-profile" element={<Navigate to="/portfolio/test-profile" replace />} />
-          <Route path="/portfolio/sample-report" element={<ProtectedRoute allowedRoles={TEST_PORTFOLIO_ROLES}><SampleReport /></ProtectedRoute>} />
-          <Route path="/user-signup" element={<ProtectedRoute allowedRoles={USER_CREATOR_ROLES}><UserSignUp /></ProtectedRoute>} />
+          <Route path="/portfolio/sample-report" element={<ProtectedRoute requirePermission="sample_report"><SampleReport /></ProtectedRoute>} />
+          <Route path="/user-signup" element={<ProtectedRoute requirePermission="user_signup"><UserSignUp /></ProtectedRoute>} />
           <Route path="/enquire-box" element={<ProtectedRoute adminOnly><EnquireBox /></ProtectedRoute>} />
           <Route path="/self-patient-query" element={<ProtectedRoute><SelfPatientQuery /></ProtectedRoute>} />
-          <Route path="/give-feedback" element={<ProtectedRoute><GiveFeedback /></ProtectedRoute>} />
+          <Route path="/give-feedback" element={<ProtectedRoute requirePermission="give_feedback"><GiveFeedback /></ProtectedRoute>} />
           <Route path="/admin/enquiries" element={<Navigate to="/enquire-box" replace />} />
-          <Route path="/administration" element={<ProtectedRoute allowedRoles={ADMINISTRATION_ROLES}><Administration /></ProtectedRoute>} />
+          <Route path="/administration" element={<ProtectedRoute requirePermission="administration"><Administration /></ProtectedRoute>} />
           <Route path="/my-business" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><MyBusiness /></ProtectedRoute>} />
-          <Route path="/admin/change-password" element={<ProtectedRoute allowedRoles={ALL_ROLES}><ChangePassword /></ProtectedRoute>} />
-          <Route path="/admin/role-management" element={<ProtectedRoute allowedRoles={ALL_ROLES}><RoleManagement /></ProtectedRoute>} />
-          <Route path="/admin/membership" element={<ProtectedRoute allowedRoles={ALL_ROLES}><Membership /></ProtectedRoute>} />
-          <Route path="/admin/collection-center-boy" element={<ProtectedRoute allowedRoles={ALL_ROLES}><CollectionCenterBoy /></ProtectedRoute>} />
-          <Route path="/admin/discount-reason" element={<ProtectedRoute allowedRoles={ALL_ROLES}><DiscountReason /></ProtectedRoute>} />
-          <Route path="/admin/discount-authority" element={<ProtectedRoute allowedRoles={ALL_ROLES}><DiscountAuthority /></ProtectedRoute>} />
-          <Route path="/admin/whatsapp-logger" element={<ProtectedRoute allowedRoles={ALL_ROLES}><WhatsAppLogger /></ProtectedRoute>} />
+          <Route path="/admin/change-password" element={<ProtectedRoute requirePermission="change_password"><ChangePassword /></ProtectedRoute>} />
+          <Route path="/admin/role-management" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}><RoleManagement /></ProtectedRoute>} />
+          <Route path="/admin/membership" element={<ProtectedRoute requirePermission="admin_membership"><Membership /></ProtectedRoute>} />
+          <Route path="/admin/collection-center-boy" element={<ProtectedRoute requirePermission="admin_collection_center_boy"><CollectionCenterBoy /></ProtectedRoute>} />
+          <Route path="/admin/discount-reason" element={<ProtectedRoute requirePermission="admin_discount_reason"><DiscountReason /></ProtectedRoute>} />
+          <Route path="/admin/discount-authority" element={<ProtectedRoute requirePermission="admin_discount_authority"><DiscountAuthority /></ProtectedRoute>} />
+          <Route path="/admin/whatsapp-logger" element={<ProtectedRoute requirePermission="admin_whatsapp_logger"><WhatsAppLogger /></ProtectedRoute>} />
           <Route path="/expense-type" element={<ProtectedRoute requirePermission="expense_type"><ExpenseType /></ProtectedRoute>} />
           <Route path="/admin/expense-type" element={<Navigate to="/expense-type" replace />} />
           <Route path="/notes" element={<Navigate to="/portfolio/sample-report" replace />} />
           <Route path="/admin/notes" element={<Navigate to="/portfolio/sample-report" replace />} />
-          <Route path="/admin/test-details" element={<ProtectedRoute allowedRoles={ALL_ROLES}><TestDetails /></ProtectedRoute>} />
-          <Route path="/admin/test-category" element={<ProtectedRoute allowedRoles={ALL_ROLES}><TestCategory /></ProtectedRoute>} />
-          <Route path="/admin/collection-center-management" element={<ProtectedRoute allowedRoles={ALL_ROLES}><CollectionCenterManagement /></ProtectedRoute>} />
-          <Route path="/admin/doctor-management" element={<ProtectedRoute allowedRoles={ALL_ROLES}><DoctorManagement /></ProtectedRoute>} />
-          <Route path="/admin/patient-management" element={<ProtectedRoute allowedRoles={ALL_ROLES}><PatientManagement /></ProtectedRoute>} />
-          <Route path="/admin/lab-configuration" element={<ProtectedRoute allowedRoles={ALL_ROLES}><LabConfiguration /></ProtectedRoute>} />
-          <Route path="/admin/services-in-area" element={<ProtectedRoute allowedRoles={ALL_ROLES}><ServicesInArea /></ProtectedRoute>} />
-          <Route path="/admin/create-activity" element={<ProtectedRoute allowedRoles={ALL_ROLES}><CreateActivity /></ProtectedRoute>} />
-          <Route path="/admin/activities" element={<ProtectedRoute allowedRoles={ALL_ROLES}><Activities /></ProtectedRoute>} />
-          <Route path="/admin/franchise-pricing-credits" element={<ProtectedRoute allowedRoles={PRICING_WALLET_ROLES}><FranchisePricingCredits /></ProtectedRoute>} />
-          <Route path="/admin/list-franchisee" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><FranchiseSupremeList /></ProtectedRoute>} />
-          <Route path="/admin/add-franchisee" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><FranchiseAddSignUp /></ProtectedRoute>} />
-          <Route path="/admin/franchise-bulk-pricing" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><FranchiseBulkPricing /></ProtectedRoute>} />
-          <Route path="/admin/franchise-transfer-pricing" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><FranchiseTransferPricing /></ProtectedRoute>} />
+          <Route path="/admin/test-details" element={<ProtectedRoute requirePermission="admin_test_details"><TestDetails /></ProtectedRoute>} />
+          <Route path="/admin/test-category" element={<ProtectedRoute requirePermission="admin_test_category"><TestCategory /></ProtectedRoute>} />
+          <Route path="/admin/collection-center-management" element={<ProtectedRoute requirePermission="admin_collection_center_management"><CollectionCenterManagement /></ProtectedRoute>} />
+          <Route path="/admin/doctor-management" element={<ProtectedRoute requirePermission="admin_doctor_management"><DoctorManagement /></ProtectedRoute>} />
+          <Route path="/admin/patient-management" element={<ProtectedRoute requirePermission="admin_patient_management"><PatientManagement /></ProtectedRoute>} />
+          <Route path="/admin/lab-configuration" element={<ProtectedRoute requirePermission="admin_lab_configuration"><LabConfiguration /></ProtectedRoute>} />
+          <Route path="/admin/services-in-area" element={<ProtectedRoute requirePermission="admin_services_in_area"><ServicesInArea /></ProtectedRoute>} />
+          <Route path="/admin/create-activity" element={<ProtectedRoute requirePermission="admin_create_activity"><CreateActivity /></ProtectedRoute>} />
+          <Route path="/admin/activities" element={<ProtectedRoute requirePermission="admin_activities"><Activities /></ProtectedRoute>} />
+          <Route path="/admin/franchise-pricing-credits" element={<ProtectedRoute requirePermission="admin_franchise_credits"><FranchisePricingCredits /></ProtectedRoute>} />
+          <Route path="/admin/list-franchisee" element={<ProtectedRoute requirePermission="admin_list_franchisee"><FranchiseSupremeList /></ProtectedRoute>} />
+          <Route path="/admin/add-franchisee" element={<ProtectedRoute requirePermission="admin_add_franchisee"><FranchiseAddSignUp /></ProtectedRoute>} />
+          <Route path="/admin/franchise-bulk-pricing" element={<ProtectedRoute requirePermission="admin_franchise_pricing"><FranchiseBulkPricing /></ProtectedRoute>} />
+          <Route path="/admin/franchise-transfer-pricing" element={<ProtectedRoute requirePermission="admin_transfer_price"><FranchiseTransferPricing /></ProtectedRoute>} />
           {getAllAdminModules()
             .filter((module) => !['change-password', 'role-management', 'membership', 'collection-center-boy', 'discount-reason', 'discount-authority', 'whatsapp-logger', 'expense-type', 'notes', 'remove-test-with-parameters', 'test-details', 'test-category', 'test-profile', 'collection-center-management', 'doctor-management', 'patient-management', 'lab-configuration', 'services-in-area', 'create-activity', 'activities', 'franchise-pricing-credits'].includes(module.slug))
             .map((module) => (
@@ -366,30 +367,30 @@ export default function App() {
               key={module.slug}
               path={module.path}
               element={(
-                <ProtectedRoute allowedRoles={ALL_ROLES}>
+                <ProtectedRoute requirePermission={permissionForAdminModule(module)}>
                   <AdminModule module={module} />
                 </ProtectedRoute>
               )}
             />
           ))}
-          <Route path="/reports" element={<ProtectedRoute allowedRoles={TECHNICIAN_REPORT_ROLES}><Reports /></ProtectedRoute>} />
-          <Route path="/elab-pay" element={<ProtectedRoute><ElabPay /></ProtectedRoute>} />
-          <Route path="/help" element={<ProtectedRoute><Help /></ProtectedRoute>} />
-          <Route path="/clinical/test-parameters" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><TestParameterMaster /></ProtectedRoute>} />
-          <Route path="/clinical/parameter-import" element={<ProtectedRoute allowedRoles={ADMIN_ROLES}><ParameterImport /></ProtectedRoute>} />
-          <Route path="/clinical/result-entry" element={<ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.PATHOLOGIST]}><ResultEntry /></ProtectedRoute>} />
-          <Route path="/clinical/report-preview" element={<ProtectedRoute><ReportPreview /></ProtectedRoute>} />
-          <Route path="/device/pickup-request" element={<ProtectedRoute><PickupRequest /></ProtectedRoute>} />
-          <Route path="/device/patient-appointment" element={<ProtectedRoute><DeviceStub title="Patient Appointment" /></ProtectedRoute>} />
-          <Route path="/device/message-to-lab" element={<ProtectedRoute><MessageToLab /></ProtectedRoute>} />
-          <Route path="/device/schedular" element={<ProtectedRoute><DeviceStub title="Schedular" /></ProtectedRoute>} />
-          <Route path="/device/trip-management" element={<ProtectedRoute><DeviceStub title="Trip Management" /></ProtectedRoute>} />
-          <Route path="/device/batch-upload" element={<ProtectedRoute><DeviceStub title="Batch Upload"><input type="file" accept=".csv,.xlsx" /></DeviceStub></ProtectedRoute>} />
-          <Route path="/device/test-result-batch" element={<ProtectedRoute><TestResultBatch /></ProtectedRoute>} />
+          <Route path="/reports" element={<ProtectedRoute requirePermission="reports"><Reports /></ProtectedRoute>} />
+          <Route path="/elab-pay" element={<ProtectedRoute requirePermission="elab_pay"><ElabPay /></ProtectedRoute>} />
+          <Route path="/help" element={<ProtectedRoute requirePermission="help"><Help /></ProtectedRoute>} />
+          <Route path="/clinical/test-parameters" element={<ProtectedRoute requirePermission="test_parameters"><TestParameterMaster /></ProtectedRoute>} />
+          <Route path="/clinical/parameter-import" element={<ProtectedRoute requirePermission="test_parameters"><ParameterImport /></ProtectedRoute>} />
+          <Route path="/clinical/result-entry" element={<ProtectedRoute requirePermission="result_entry"><ResultEntry /></ProtectedRoute>} />
+          <Route path="/clinical/report-preview" element={<ProtectedRoute requirePermission="report_preview"><ReportPreview /></ProtectedRoute>} />
+          <Route path="/device/pickup-request" element={<ProtectedRoute requirePermission="device_request"><PickupRequest /></ProtectedRoute>} />
+          <Route path="/device/patient-appointment" element={<ProtectedRoute requirePermission="device_request"><DeviceStub title="Patient Appointment" /></ProtectedRoute>} />
+          <Route path="/device/message-to-lab" element={<ProtectedRoute requirePermission="device_request"><MessageToLab /></ProtectedRoute>} />
+          <Route path="/device/schedular" element={<ProtectedRoute requirePermission="device_request"><DeviceStub title="Schedular" /></ProtectedRoute>} />
+          <Route path="/device/trip-management" element={<ProtectedRoute requirePermission="device_request"><DeviceStub title="Trip Management" /></ProtectedRoute>} />
+          <Route path="/device/batch-upload" element={<ProtectedRoute requirePermission="device_request"><DeviceStub title="Batch Upload"><input type="file" accept=".csv,.xlsx" /></DeviceStub></ProtectedRoute>} />
+          <Route path="/device/test-result-batch" element={<ProtectedRoute requirePermission="device_request"><TestResultBatch /></ProtectedRoute>} />
           <Route
             path="/franchise/analytics"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE, ROLES.FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_analytics">
                 <Analytics />
               </ProtectedRoute>
             )}
@@ -397,7 +398,7 @@ export default function App() {
           <Route
             path="/franchise/manage-booking/new"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES} requirePermission="entry_section">
+              <ProtectedRoute requirePermission="entry_section">
                 <Registration
                   activePage="manage-booking"
                   pageTitle="New Entry"
@@ -409,7 +410,7 @@ export default function App() {
           <Route
             path="/franchise/manage-booking/list"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES} requirePermission="entry_section">
+              <ProtectedRoute requirePermission="entry_section">
                 <EditEntry />
               </ProtectedRoute>
             )}
@@ -417,7 +418,7 @@ export default function App() {
           <Route
             path="/franchise/manage-booking/test-addition"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES} requirePermission="entry_section">
+              <ProtectedRoute requirePermission="entry_section">
                 <TestAddition />
               </ProtectedRoute>
             )}
@@ -425,7 +426,7 @@ export default function App() {
           <Route
             path="/franchise/manage-reports/all"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="all_reports">
                 <AllReports />
               </ProtectedRoute>
             )}
@@ -433,7 +434,7 @@ export default function App() {
           <Route
             path="/franchise/manage-reports/search"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="search_reports">
                 <SearchReports />
               </ProtectedRoute>
             )}
@@ -441,7 +442,7 @@ export default function App() {
           <Route
             path="/franchise/manage-reports/detail/:labCode"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="all_reports">
                 <ReportDetail />
               </ProtectedRoute>
             )}
@@ -449,7 +450,7 @@ export default function App() {
           <Route
             path="/franchise/find-barcode"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="find_barcode">
                 <FindBarcode />
               </ProtectedRoute>
             )}
@@ -457,7 +458,7 @@ export default function App() {
           <Route
             path="/franchise/clinical-history"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="clinical_history">
                 <ClinicalHistory />
               </ProtectedRoute>
             )}
@@ -465,7 +466,7 @@ export default function App() {
           <Route
             path="/franchise/test-cancellation"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="test_cancellation">
                 <TestCancellation />
               </ProtectedRoute>
             )}
@@ -473,7 +474,7 @@ export default function App() {
           <Route
             path="/franchise/hold"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="hold_tests">
                 <FranchiseHold />
               </ProtectedRoute>
             )}
@@ -481,7 +482,7 @@ export default function App() {
           <Route
             path="/franchise/rejection"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="sample_rejection">
                 <FranchiseRejection />
               </ProtectedRoute>
             )}
@@ -489,7 +490,7 @@ export default function App() {
           <Route
             path="/franchise/make-bill"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="make_bill">
                 <MakeBill />
               </ProtectedRoute>
             )}
@@ -497,7 +498,7 @@ export default function App() {
           <Route
             path="/franchise/billing-list"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="billing_list">
                 <BillingList />
               </ProtectedRoute>
             )}
@@ -505,7 +506,7 @@ export default function App() {
           <Route
             path="/franchise/track-ledger"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="track_ledger">
                 <TrackLedger />
               </ProtectedRoute>
             )}
@@ -513,7 +514,7 @@ export default function App() {
           <Route
             path="/franchise/pricing-credits"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="pricing_credits">
                 <FranchisePricingCredits franchiseMode />
               </ProtectedRoute>
             )}
@@ -521,7 +522,7 @@ export default function App() {
           <Route
             path="/franchise/online-payment"
             element={(
-              <ProtectedRoute allowedRoles={[...FRANCHISE_ROLES, ...ADMIN_ROLES]}>
+              <ProtectedRoute requirePermission="online_payment">
                 <OnlinePayment />
               </ProtectedRoute>
             )}
@@ -529,7 +530,7 @@ export default function App() {
           <Route
             path="/franchise/franchisee-pricing"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_prime_pricing">
                 <FranchiseDownstreamBulkPricing forcedRole={ROLES.SUPER_FRANCHISEE} />
               </ProtectedRoute>
             )}
@@ -537,7 +538,7 @@ export default function App() {
           <Route
             path="/franchise/franchisee-transfer-pricing"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_prime_pricing">
                 <FranchiseDownstreamTransferPricing forcedRole={ROLES.SUPER_FRANCHISEE} />
               </ProtectedRoute>
             )}
@@ -545,7 +546,7 @@ export default function App() {
           <Route
             path="/franchise/sub-franchisee-pricing"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_sub_pricing">
                 <FranchiseDownstreamBulkPricing forcedRole={ROLES.FRANCHISEE} />
               </ProtectedRoute>
             )}
@@ -553,7 +554,7 @@ export default function App() {
           <Route
             path="/franchise/sub-franchisee-transfer-pricing"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_sub_pricing">
                 <FranchiseDownstreamTransferPricing forcedRole={ROLES.FRANCHISEE} />
               </ProtectedRoute>
             )}
@@ -562,7 +563,7 @@ export default function App() {
           <Route
             path="/franchise/scan"
             element={(
-              <ProtectedRoute allowedRoles={EXTRA_SAMPLE_ROLES}>
+              <ProtectedRoute requirePermission="extra_sample">
                 <Scan activePage="barcode-scan" />
               </ProtectedRoute>
             )}
@@ -571,7 +572,7 @@ export default function App() {
           <Route
             path="/franchise/prime-list"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_prime_list">
                 <FranchisePrimeList />
               </ProtectedRoute>
             )}
@@ -579,7 +580,7 @@ export default function App() {
           <Route
             path="/franchise/prime-credits"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_prime_credits">
                 <FranchisePrimeCredits />
               </ProtectedRoute>
             )}
@@ -587,7 +588,7 @@ export default function App() {
           <Route
             path="/franchise/sub-franchisee"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE, ROLES.FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_sub_list">
                 <FranchiseSubList />
               </ProtectedRoute>
             )}
@@ -595,7 +596,7 @@ export default function App() {
           <Route
             path="/franchise/sub-franchisee-credits"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE, ROLES.FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_sub_credits">
                 <FranchiseSubCredits />
               </ProtectedRoute>
             )}
@@ -603,7 +604,7 @@ export default function App() {
           <Route
             path="/franchise/create-prime"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.SUPER_FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_create_prime">
                 <FranchiseCreateChild mode="supreme_prime" />
               </ProtectedRoute>
             )}
@@ -611,7 +612,7 @@ export default function App() {
           <Route
             path="/franchise/create-sub"
             element={(
-              <ProtectedRoute allowedRoles={[ROLES.FRANCHISEE]}>
+              <ProtectedRoute requirePermission="franchise_create_sub">
                 <FranchiseCreateChild mode="prime_sub" />
               </ProtectedRoute>
             )}
@@ -621,7 +622,7 @@ export default function App() {
               key={page.path}
               path={`/franchise/${page.path}`}
               element={(
-                <ProtectedRoute allowedRoles={page.allowedRoles || FRANCHISE_ROLES}>
+                <ProtectedRoute requirePermission={page.permission}>
                   <FranchiseStub
                     title={page.title}
                     activePage={page.activePage}
@@ -633,7 +634,7 @@ export default function App() {
           <Route
             path="/franchise/manage-booking"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES} requirePermission="entry_section">
+              <ProtectedRoute requirePermission="entry_section">
                 <Navigate to="/franchise/manage-booking/new" replace />
               </ProtectedRoute>
             )}
@@ -641,7 +642,7 @@ export default function App() {
           <Route
             path="/franchise/manage-reports"
             element={(
-              <ProtectedRoute allowedRoles={FRANCHISE_ROLES}>
+              <ProtectedRoute requirePermission="all_reports">
                 <Navigate to="/franchise/manage-reports/all" replace />
               </ProtectedRoute>
             )}

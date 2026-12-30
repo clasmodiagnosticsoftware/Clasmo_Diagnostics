@@ -4518,6 +4518,59 @@ input, select, textarea, button {
   accent-color: var(--blue-accent);
 }
 
+.role-login-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.role-login-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue-deep);
+}
+
+.role-custom-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #fff4e5;
+  color: #b45309;
+}
+
+.role-feature-actions,
+.role-feature-group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.role-feature-group {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e8edf2;
+}
+
+.role-feature-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.role-feature-group .role-permissions-title {
+  margin-bottom: 0;
+}
+
+.role-login-account {
+  margin-top: 8px;
+  padding-top: 12px;
+}
+
 .role-users-section {
   border-top: 1px solid #e8edf2;
   padding-top: 20px;

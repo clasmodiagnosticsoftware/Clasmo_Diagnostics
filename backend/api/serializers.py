@@ -4,14 +4,12 @@ from rest_framework import serializers
 
 from .role_permissions import (
     ALL_PERMISSION_KEYS,
+    FEATURE_GROUPS,
     PRICE_ALWAYS_VISIBLE_ROLES,
     ROLE_PERMISSION_SCHEMA,
+    effective_permissions_for_user,
+    merge_role_permissions,
     normalize_permissions,
-    role_has_entry_section,
-    role_has_expense_type,
-    role_has_notes,
-    role_has_test_profile,
-    role_shows_amount,
 )
 
 from .models import (
@@ -70,6 +68,8 @@ class UserSerializer(serializers.ModelSerializer):
     expense_type = serializers.SerializerMethodField()
     notes = serializers.SerializerMethodField()
     test_profile = serializers.SerializerMethodField()
+    permissions = serializers.SerializerMethodField()
+    permissions_customized = serializers.BooleanField(read_only=True)
     login_password = serializers.SerializerMethodField()
     email = serializers.EmailField(read_only=True)
 
@@ -80,7 +80,7 @@ class UserSerializer(serializers.ModelSerializer):
             'is_active', 'save_credentials', 'save_info', 'last_login', 'login_password',
             'parent_franchisee_id', 'parent_franchisee_name', 'parent_franchisee_role',
             'zone_id', 'zone_code', 'zone_name', 'show_price', 'show_mrp', 'entry_section',
-            'expense_type', 'notes', 'test_profile',
+            'expense_type', 'notes', 'test_profile', 'permissions', 'permissions_customized',
         ]
         read_only_fields = ['last_login', 'login_password']
 
@@ -113,35 +113,32 @@ class UserSerializer(serializers.ModelSerializer):
             self.context['_price_role_cache'] = cache
         return cache.get(obj.role)
 
+    def _effective_permissions(self, obj):
+        cache = self.context.setdefault('_effective_permission_cache', {})
+        if obj.id not in cache:
+            cache[obj.id] = effective_permissions_for_user(obj, self._role_permissions(obj))
+        return cache[obj.id]
+
+    def get_permissions(self, obj):
+        return self._effective_permissions(obj)
+
     def get_show_price(self, obj):
-        if obj.is_superuser or obj.role in PRICE_ALWAYS_VISIBLE_ROLES:
-            return True
-        return role_shows_amount(obj.role, self._role_permissions(obj), 'show_price')
+        return bool(self._effective_permissions(obj).get('show_price'))
 
     def get_show_mrp(self, obj):
-        if obj.is_superuser or obj.role in PRICE_ALWAYS_VISIBLE_ROLES:
-            return True
-        return role_shows_amount(obj.role, self._role_permissions(obj), 'show_mrp')
+        return bool(self._effective_permissions(obj).get('show_mrp'))
 
     def get_entry_section(self, obj):
-        if obj.is_superuser:
-            return True
-        return role_has_entry_section(obj.role, self._role_permissions(obj))
+        return bool(self._effective_permissions(obj).get('entry_section'))
 
     def get_expense_type(self, obj):
-        if obj.is_superuser:
-            return True
-        return role_has_expense_type(obj.role, self._role_permissions(obj))
+        return bool(self._effective_permissions(obj).get('expense_type'))
 
     def get_notes(self, obj):
-        if obj.is_superuser:
-            return True
-        return role_has_notes(obj.role, self._role_permissions(obj))
+        return bool(self._effective_permissions(obj).get('notes'))
 
     def get_test_profile(self, obj):
-        if obj.is_superuser:
-            return True
-        return role_has_test_profile(obj.role, self._role_permissions(obj))
+        return bool(self._effective_permissions(obj).get('test_profile'))
 
     def get_login_password(self, obj):
         request = self.context.get('request')
@@ -374,14 +371,17 @@ class UserRoleUpdateSerializer(serializers.ModelSerializer):
 class LabRoleSerializer(serializers.ModelSerializer):
     user_count = serializers.SerializerMethodField()
     permission_schema = serializers.SerializerMethodField()
+    feature_groups = serializers.SerializerMethodField()
 
     class Meta:
         model = LabRole
         fields = [
             'id', 'code', 'name', 'description', 'permissions',
-            'is_system', 'user_count', 'permission_schema', 'updated_at',
+            'is_system', 'user_count', 'permission_schema', 'feature_groups', 'updated_at',
         ]
-        read_only_fields = ['code', 'is_system', 'user_count', 'permission_schema', 'updated_at']
+        read_only_fields = [
+            'code', 'is_system', 'user_count', 'permission_schema', 'feature_groups', 'updated_at',
+        ]
 
     def get_user_count(self, obj):
         return User.objects.filter(role=obj.code).count()
@@ -389,23 +389,12 @@ class LabRoleSerializer(serializers.ModelSerializer):
     def get_permission_schema(self, obj):
         return ROLE_PERMISSION_SCHEMA
 
+    def get_feature_groups(self, obj):
+        return FEATURE_GROUPS
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        stored = data.get('permissions') or {}
-        # Keep legacy defaults until Super Admin saves the role.
-        if 'entry_section' not in stored:
-            from .role_permissions import ENTRY_SECTION_DEFAULT_ROLES
-            stored = {**stored, 'entry_section': instance.code in ENTRY_SECTION_DEFAULT_ROLES}
-        if 'expense_type' not in stored:
-            from .role_permissions import EXPENSE_TYPE_DEFAULT_ROLES
-            stored = {**stored, 'expense_type': instance.code in EXPENSE_TYPE_DEFAULT_ROLES}
-        if 'notes' not in stored:
-            from .role_permissions import NOTES_DEFAULT_ROLES
-            stored = {**stored, 'notes': instance.code in NOTES_DEFAULT_ROLES}
-        if 'test_profile' not in stored:
-            from .role_permissions import TEST_PROFILE_DEFAULT_ROLES
-            stored = {**stored, 'test_profile': instance.code in TEST_PROFILE_DEFAULT_ROLES}
-        data['permissions'] = normalize_permissions(stored)
+        data['permissions'] = merge_role_permissions(instance.code, data.get('permissions') or {})
         return data
 
     def validate_permissions(self, value):
@@ -422,7 +411,8 @@ class LabRoleUpdateSerializer(serializers.ModelSerializer):
     def validate_permissions(self, value):
         if not isinstance(value, dict):
             raise serializers.ValidationError('Permissions must be an object.')
-        return normalize_permissions(value)
+        role_code = self.instance.code if self.instance else None
+        return merge_role_permissions(role_code, value) if role_code else normalize_permissions(value)
 
     def validate(self, attrs):
         permissions = attrs.get('permissions')

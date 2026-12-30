@@ -3479,6 +3479,54 @@ class UserRoleUpdateView(APIView):
         return Response(UserSerializer(user, context={'request': request}).data)
 
 
+class UserPermissionUpdateView(APIView):
+    """Super Admin sets or clears per-login feature ticks."""
+
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def patch(self, request, pk):
+        from .role_permissions import ALL_PERMISSION_KEYS, effective_permissions_for_user, merge_role_permissions
+
+        target = get_object_or_404(User.objects.select_related('zone'), pk=pk)
+        if target.role == User.ROLE_SUPER_ADMIN or target.is_superuser:
+            return Response(
+                {'detail': 'Super Admin always has every feature.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        reset = bool(request.data.get('reset'))
+        if reset:
+            target.permissions = {}
+            target.permissions_customized = False
+            target.save(update_fields=['permissions', 'permissions_customized'])
+            return Response(UserSerializer(target, context={'request': request}).data)
+
+        incoming = request.data.get('permissions')
+        if not isinstance(incoming, dict):
+            return Response(
+                {'detail': 'Permissions must be an object.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        lab_role = LabRole.objects.filter(code=target.role).only('permissions').first()
+        base = merge_role_permissions(target.role, lab_role.permissions if lab_role else {})
+        cleaned = {}
+        for key in ALL_PERMISSION_KEYS:
+            if key in incoming:
+                cleaned[key] = bool(incoming.get(key))
+            else:
+                cleaned[key] = bool(base.get(key))
+        if target.role in {'admin'}:
+            cleaned['show_price'] = True
+            cleaned['show_mrp'] = True
+        cleaned['manage_roles'] = False
+        cleaned['my_business'] = False
+        target.permissions = cleaned
+        target.permissions_customized = True
+        target.save(update_fields=['permissions', 'permissions_customized'])
+        # Touch effective map so the response matches what the login will receive.
+        effective_permissions_for_user(target, lab_role.permissions if lab_role else {})
+        return Response(UserSerializer(target, context={'request': request}).data)
+
+
 class UserPasswordUpdateView(APIView):
     """Admin / Super Admin can set a user's login password (also stored for admin view)."""
 
@@ -3510,7 +3558,7 @@ class UserPasswordUpdateView(APIView):
 
 class RoleListView(generics.ListAPIView):
     serializer_class = LabRoleSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get_queryset(self):
         qs = LabRole.objects.all()
@@ -3526,9 +3574,7 @@ class RoleListView(generics.ListAPIView):
 
 class RoleDetailView(APIView):
     def get_permissions(self):
-        if self.request.method == 'GET':
-            return [permissions.IsAuthenticated()]
-        return [IsAdmin()]
+        return [permissions.IsAuthenticated(), IsSuperAdmin()]
 
     def get(self, request, code):
         role = get_object_or_404(LabRole, code=code)

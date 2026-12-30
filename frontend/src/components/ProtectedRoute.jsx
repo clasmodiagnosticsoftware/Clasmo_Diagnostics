@@ -20,13 +20,14 @@ export default function ProtectedRoute({
     const next = encodeURIComponent(`${location.pathname}${location.search}${location.hash}`);
     return <Navigate to={`/login?next=${next}`} replace />;
   }
-  if (adminOnly && user.role !== 'admin' && user.role !== 'super_admin') {
+  const isSuperAdmin = user.role === 'super_admin';
+  if (adminOnly && user.role !== 'admin' && !isSuperAdmin) {
     return <Navigate to={defaultHomeForRole(user.role)} replace />;
   }
   if (requirePermission && !userHasPermission(user, requirePermission)) {
     return <Navigate to={defaultHomeForRole(user.role)} replace />;
   }
-  if (allowedRoles?.length && !allowedRoles.includes(user.role)) {
+  if (!requirePermission && allowedRoles?.length && !allowedRoles.includes(user.role)) {
     return <Navigate to={defaultHomeForRole(user.role)} replace />;
   }
 

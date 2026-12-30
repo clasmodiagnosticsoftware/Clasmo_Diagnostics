@@ -312,6 +312,11 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ password }),
     }),
+  updateUserPermissions: (userId, payload) =>
+    request(`/users/${userId}/permissions/`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   getMembershipTypes: () => request('/membership-types/'),
   getMemberships: () => request('/memberships/'),
   createMembership: (formData) => requestForm('/memberships/', formData),
